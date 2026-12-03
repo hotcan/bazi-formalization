@@ -236,7 +236,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20260416"></script>
+<script src="bazi-core.js?v=20261203"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -485,7 +485,8 @@ function showTooltip(e, yr, canvasRect){
       if(fArr[i].yr===yr){ fVal = fArr[i].val.toFixed(2); break; }
     }
     var fColor = parseFloat(fVal)>=0 ? '#2ecc71' : '#e74c3c';
-    var fJudge = parseFloat(fVal)>=1.1?'大吉':parseFloat(fVal)>=0.45?'吉':parseFloat(fVal)>=0?'平':parseFloat(fVal)>=-0.45?'小凶':parseFloat(fVal)>=-1.1?'凶':'大凶';
+    var fNum = parseFloat(fVal);
+    var fJudge = isNaN(fNum)?'--':(fNum>1.1?'大吉':(fNum>0.45?'吉':(fNum>-0.45?'平':(fNum>-1.1?'凶':'大凶'))));  // 与流年表判定阈值一致（§7.4）
     html += '<div class="tt-row" style="border-bottom:1px solid #eee;padding-bottom:4px;margin-bottom:4px"><span><span class="tt-dot" style="background:#ff6b35"></span><strong>综合运势</strong></span><span style="font-weight:bold;color:'+fColor+'">'+fVal+' ('+fJudge+')</span></div>';
   }
 
@@ -795,10 +796,10 @@ function renderDaYunTimeline(daYun, pillars){
       '</div>';
   });
   html += '</div>';
-  html += '<p class="note">'+daYun.direction+'（'+daYun.startAge+'岁起运）</p>';
+  html += '<p class="note">'+daYun.direction+'（'+daYun.startAge+'岁'+(daYun.startMonths?daYun.startMonths+'个月':'')+'起运；年份为交运当年，交运前的月份仍走上一步大运）</p>';
 
   html += '<div style="margin-top:8px"><div style="color:var(--accent2);font-size:.88em;font-weight:600;margin-bottom:6px">&#128337; 精确交运时间表</div>';
-  html += '<table style="font-size:.85em"><tr><th>大运</th><th>十神</th><th>精确交运时间</th><th>交运年龄</th></tr>';
+  html += '<table style="font-size:.85em"><tr><th>大运</th><th>十神</th><th>精确交运时间（北京时间）</th><th>交运年龄</th></tr>';
   for(var i=0;i<transitDates.length;i++){
     var td = transitDates[i];
     var col = SS_COLOR[td.period.ss];
@@ -1053,7 +1054,7 @@ function runCalculation(){
   var temp = calcTemperature(pillars);
 
   // ── Step 4b: Day Master Strength ──
-  var strength = calcDayMasterStrength(Vfinal, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang);
+  var strength = calcDayMasterStrength(Vfinal, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang, !!(dzEffects.branchTransform && dzEffects.branchTransform[1]));
   var gammaVec = calcGammaVector(pillars.branches);
 
   // ── Step 6: Pattern ──
@@ -1287,25 +1288,32 @@ function runCalculation(){
   } else {
     html += ' （仍为 '+DZ[origHour]+'时）';
   }
+  if(adj.dayShift){
+    html += ' <span style="color:var(--red);font-weight:700">（真太阳时已跨到'+(adj.dayShift<0?'前一日':'次日')+'，日柱按真太阳时所在日排）</span>';
+  }
   html += '</p>';
   if(adj.isLateZi){
     var isNextDay = adj.lateZiMode === 'nextDay';
     var urlSame = new URL(window.location.href); urlSame.searchParams.set('lateZi','sameDay');
     var urlNext = new URL(window.location.href); urlNext.searchParams.set('lateZi','nextDay');
     html += '<div style="margin-top:8px;padding:8px 10px;background:rgba(124,58,237,0.06);border-left:3px solid #7c3aed;border-radius:6px">';
-    html += '<p style="margin:0;color:#7c3aed;font-weight:600">🌙 晚子时派别选择 '+tipHtml('夜子时','','子时跨日(23:00-01:00)的日柱归属有两派：<br>① 晚子时归本日(主流)：23:xx 日柱仍用当日<br>② 子初换日派：23:xx 日柱推进一天<br>两派日主可能完全不同，结论差异大。')+'</p>';
+    html += '<p style="margin:0;color:#7c3aed;font-weight:600">🌙 晚子时派别选择 '+tipHtml('夜子时','','子时跨日(23:00-01:00)的日柱归属有两派：<br>① 晚子时归本日：23:xx 日柱仍用当日，时柱按次日子时起<br>② 子初换日派：23:xx 日柱推进一天，时柱随新日干<br>两派时柱相同、日柱相差一天，日主可能完全不同，结论差异大。')+'</p>';
     html += '<div style="margin-top:6px;font-size:.88em">';
-    html += '<label style="margin-right:14px;cursor:pointer"><input type="radio" name="lateZiMode" value="sameDay" '+(isNextDay?'':'checked')+' onchange="location.href=\''+urlSame.search+'\'" style="vertical-align:middle"> 晚子时归本日<span style="color:var(--sub)">(主流·默认)</span></label>';
+    html += '<label style="margin-right:14px;cursor:pointer"><input type="radio" name="lateZiMode" value="sameDay" '+(isNextDay?'':'checked')+' onchange="location.href=\''+urlSame.search+'\'" style="vertical-align:middle"> 晚子时归本日<span style="color:var(--sub)">(默认)</span></label>';
     html += '<label style="cursor:pointer"><input type="radio" name="lateZiMode" value="nextDay" '+(isNextDay?'checked':'')+' onchange="location.href=\''+urlNext.search+'\'" style="vertical-align:middle"> 子初换日派<span style="color:var(--sub)">(JDN+1)</span></label>';
     html += '</div>';
-    html += '<p style="margin:6px 0 0;font-size:.82em;color:var(--sub)">当前：<strong style="color:#7c3aed">'+(isNextDay?'子初换日派 · 日柱按次日':'晚子时归本日 · 日柱按当日')+'</strong>。切换派别会改变日柱/日主，整盘结论可能翻转。</p>';
+    html += '<p style="margin:6px 0 0;font-size:.82em;color:var(--sub)">当前：<strong style="color:#7c3aed">'+(isNextDay?'子初换日派 · 日柱、时柱均按次日':'晚子时归本日 · 日柱按当日，时柱按次日子时')+'</strong>。切换派别会改变日柱/日主，整盘结论可能翻转。</p>';
     html += '</div>';
   }
   html += '</div>';
 
   html += '<div class="detail-grid">';
-  html += '<div class="detail-box"><h4>儒略日号 JDN</h4><p class="big-val">'+pillars.jd+'</p><p>公历 '+Y+'/'+M+'/'+D+(adj.advanceDay?' <span style="color:#7c3aed">(日柱按次日)</span>':'')+'</p>';
-  html += '<p class="formula" style="margin-top:6px">日柱序 n_日 = ('+(adj.advanceDay?'JDN+1':'JDN')+' + 49) mod 60 = '+pillars.day.n+'</p></div>';
+  var jdOffset = (pillars.jdDay !== undefined ? pillars.jdDay : pillars.jd) - pillars.jd;
+  var jdOffsetNote = [];
+  if(adj.dayShift) jdOffsetNote.push('真太阳时'+(adj.dayShift<0?'前一日':'次日'));
+  if(adj.advanceDay) jdOffsetNote.push('子初换日');
+  html += '<div class="detail-box"><h4>儒略日号 JDN</h4><p class="big-val">'+pillars.jd+'</p><p>公历 '+Y+'/'+M+'/'+D+(jdOffsetNote.length?' <span style="color:#7c3aed">(日柱按'+jdOffsetNote.join('、')+')</span>':'')+'</p>';
+  html += '<p class="formula" style="margin-top:6px">日柱序 n_日 = ('+(jdOffset?('JDN'+(jdOffset>0?'+':'')+jdOffset):'JDN')+' + 49) mod 60 = '+pillars.day.n+'</p></div>';
   html += '<div class="detail-box"><h4>立春年界</h4><p>排盘年份 = <strong>'+pillars.yearForPillar+'</strong></p>';
   html += '<p>干支序 n = ('+pillars.yearForPillar+' − 4) mod 60 = '+pillars.year.n+'</p>';
   html += '<p>年干 = n mod 10 = '+pillars.year.t+' → <strong>'+TG[pillars.year.t]+'</strong></p>';
@@ -1316,8 +1324,9 @@ function runCalculation(){
   html += '<p>月支 = <strong>'+DZ[pillars.month.d]+'</strong>（太阳黄经定节气）</p>';
   html += '<p>月干 = (2×(年干%5) + 2 + 月序) mod 10 = <strong>'+TG[pillars.month.t]+'</strong></p></div>';
   html += '<div class="detail-box"><h4>时柱推算</h4>';
-  html += '<p>时支 = <strong>'+DZ[pillars.hour.d]+'</strong>（'+DZ[hour]+'时 = '+hh+':00 段）</p>';
-  html += '<p>时干 = (2×(日干%5) + 时支) mod 10 = <strong>'+TG[pillars.hour.t]+'</strong></p></div>';
+  html += '<p>时支 = <strong>'+DZ[pillars.hour.d]+'</strong>（按真太阳时 '+(trueHH<10?'0':'')+trueHH+':'+(trueMM<10?'0':'')+trueMM+'）</p>';
+  var lateZiSame = adj.isLateZi && !adj.advanceDay;
+  html += '<p>时干 = (2×('+(lateZiSame?'次日日干':'日干')+'%5) + 时支) mod 10 = <strong>'+TG[pillars.hour.t]+'</strong>'+(lateZiSame?'<span style="color:var(--sub)">（晚子时属次日子时）</span>':'')+'</p></div>';
   html += '</div>';
 
   html += '<h3>八字五行 '+tipHtml('八字与五行','中国传统命理学基础','八字就是你出生那一刻的"时间密码"——用年、月、日、时四组天干地支（共八个字）记录。每个字都对应金、木、水、火、土五种能量之一，这张表展示了你八字中每个字的五行属性和力量分布。')+'</h3>';
@@ -2925,7 +2934,7 @@ window.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.1 · 更新于 2026-04-16</div>
+  <div>八字命理计算系统 v2.3 · 更新于 2026-12-03</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

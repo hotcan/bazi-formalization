@@ -524,13 +524,13 @@ function getSeasonWx(d_month) {
 // ══════════════════════════════════════
 // §2b 中国夏令时 (DST) 1986–1991
 // ══════════════════════════════════════
-// 中国1986-1991年实行夏令时：4月第二个星期日02:00拨快1小时，9月第二个星期日02:00拨回。
+// 中国1986-1991年实行夏令时：1986年自5月4日起，1987-1991年自4月中旬的星期日起，02:00拨快1小时；9月中旬的星期日02:00拨回。
 // 输入：钟表时间(Y,M,D,hh,mm)，输出：{isDST, stdHH, stdMM, stdY, stdM, stdD}
 
 var CHINA_DST = [
   // [年份, DST开始月, 开始日, DST结束月, 结束日]
-  // 均为02:00切换，开始日/结束日为该年4月/9月的第二个星期日
-  [1986, 4, 13, 9, 14],
+  // 均为02:00切换；1986年为首年，5月4日才开始实行
+  [1986, 5, 4, 9, 14],
   [1987, 4, 12, 9, 13],
   [1988, 4, 10, 9, 11],
   [1989, 4, 16, 9, 17],
@@ -594,7 +594,7 @@ function trueSolarTimeAdj(jd, lon) {
   return { eot: EoTmin, lonAdj: lonAdj, totalMin: EoTmin + lonAdj };
 }
 
-// lateZiMode: 'sameDay' (晚子时归本日，主流) | 'nextDay' (子初换日派)
+// lateZiMode: 'sameDay' (晚子时归本日：日柱用当日，时柱按次日子时起) | 'nextDay' (子初换日派：日柱、时柱均按次日)
 function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode) {
   // ★ 第0步：夏令时修正（1986-1991中国DST，钟表时间→标准时间）
   var dst = { isDST: false };
@@ -616,10 +616,13 @@ function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode) {
   // ★ Step A: 真太阳时修正 → 确定真实时辰（必须最先计算，用于夜子时判断）
   var d_hour = hour; // 默认用北京时间时辰
   var trueHH = rawHH, trueMM = rawMM;
+  var dayShift = 0; // 真太阳时相对录入日期的跨日数
   if (rawHH !== undefined && rawMM !== undefined && tsAdj) {
     var totalMin = rawHH * 60 + rawMM + tsAdj.totalMin;
     // 先四舍五入到整分钟，再规整到 [0,1440)，最后拆 HH/MM
     totalMin = Math.round(totalMin);
+    // 真太阳时跨过午夜：记录跨日方向（-1 前一日 / +1 次日），日柱按真太阳时所在日计算
+    dayShift = Math.floor(totalMin / 1440);
     totalMin = ((totalMin % 1440) + 1440) % 1440;
     trueHH = Math.floor(totalMin / 60);
     trueMM = totalMin % 60;
@@ -629,10 +632,11 @@ function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode) {
   tsAdj.trueMM = trueMM;
   tsAdj.trueBranch = d_hour;
   tsAdj.origBranch = hour;
+  tsAdj.dayShift = dayShift;
 
   // ★ Step B: 夜子时检测（23:00-23:59 属于子时）
-  //  - 'sameDay' (默认·主流): 晚子时归本日，日柱不变
-  //  - 'nextDay' (子初换日派): 23:xx 日柱推进一天
+  //  - 'sameDay' (默认): 晚子时归本日，日柱不变，时柱按次日子时起（夜子时）
+  //  - 'nextDay' (子初换日派): 23:xx 日柱推进一天，时柱随新日干
   var isLateZiRaw = (trueHH !== undefined && trueHH >= 23);
   if (!lateZiMode) lateZiMode = 'sameDay';
   var advanceDay = isLateZiRaw && lateZiMode === 'nextDay';
@@ -645,19 +649,15 @@ function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode) {
   // 节气是绝对天文事件，必须用绝对时间(UTC)比较
   var birthJD;
   if (rawHH !== undefined && rawMM !== undefined) {
+    // 出生时刻是绝对时间：节气、立春、起运均按真实时刻判定，不受晚子时派别影响
     birthJD = jd + (rawHH + rawMM / 60 - 20) / 24;
-    // 夜子时且子初换日派：birthJD 推进一天用于节气判定
-    if (advanceDay) birthJD += 1;
   } else {
     birthJD = jd; // fallback: noon UTC
   }
 
   // 1. Year pillar: use 立春 as boundary (精确到分钟级)
   var liChunJD = getLiChunJDN(Y);
-  // 夜子时跨年检测：仅 nextDay 派需要跨年
-  var yearForBirthJD = advanceDay && M === 12 && D === 31 ? Y + 1 : Y;
-  var liChunJDCheck = getLiChunJDN(yearForBirthJD);
-  var yearForPillar = birthJD < liChunJDCheck ? yearForBirthJD - 1 : yearForBirthJD;
+  var yearForPillar = birthJD < liChunJD ? Y - 1 : Y;
   var n_year = ((yearForPillar - 4) % 60 + 60) % 60;
   var t_year = n_year % 10;
   var d_year = n_year % 12;
@@ -668,17 +668,20 @@ function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode) {
   var monthIdx = mInfo.monthIdx; // 0-based (0=正月)
   var t_month = (2 * (t_year % 5) + 2 + monthIdx) % 10;
 
-  // 3. Day pillar — 夜子时仅在 nextDay 派推进一天
-  var jdDay = advanceDay ? jd + 1 : jd;
-  var n_day = (jdDay + 49) % 60;
+  // 3. Day pillar — 按真太阳时所在日；夜子时仅在 nextDay 派再推进一天
+  var jdDay = jd + dayShift + (advanceDay ? 1 : 0);
+  var n_day = ((jdDay + 49) % 60 + 60) % 60;
   var t_day = n_day % 10;
   var d_day = n_day % 12;
 
-  // 4. Hour pillar — 从日柱推算时干
-  var t_hour = (2 * (t_day % 5) + d_hour) % 10;
+  // 4. Hour pillar — 五鼠遁从日干推算时干
+  //    sameDay 派的晚子时（23:xx）属于次日的子时：日柱不变，时干按次日日干起
+  var hourBaseStem = (isLateZiRaw && !advanceDay) ? (t_day + 1) % 10 : t_day;
+  var t_hour = (2 * (hourBaseStem % 5) + d_hour) % 10;
 
   return {
     jd: jd,
+    jdDay: jdDay, // 日柱实际所用的儒略日号（含真太阳时跨日与子初换日）
     birthJD: birthJD, // 精确出生JD（含时分，用于节气边界判定）
     tsAdj: tsAdj, // 真太阳时修正数据
     yearForPillar: yearForPillar,
@@ -1336,14 +1339,15 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
       var monthWx = getSeasonWx(branches[1]);
       var congShi = congShiHua(huaWx);
       var huaSuccess = (monthWx === huaWx) || congShi;
+      // 化成：藏干按吸收率 alpha 转化为合化五行（力量不削减）；不化：互绊 ×(1-alpha)
       var alpha = huaSuccess ? 0.95 : 0.5;
       for (var k = 0; k < rel.idxs.length; k++) {
-        if (huaSuccess) branchTransform[rel.idxs[k]] = { transform: true, targetWx: huaWx, ratio: 1.0 };
-        branchMul[rel.idxs[k]] *= (1 - alpha);
+        if (huaSuccess) branchTransform[rel.idxs[k]] = { transform: true, targetWx: huaWx, ratio: alpha };
+        else branchMul[rel.idxs[k]] *= (1 - alpha);
       }
       var huaReason = (monthWx === huaWx) ? '月令' + WX[monthWx] + '当旺' : '从势(' + WX[huaWx] + '本气占3支)';
       if (huaSuccess) {
-        modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '三会' + WX[huaWx] + '局（化成，' + huaReason + '）：藏干→' + WX[huaWx] + '，吸收率' + alpha.toFixed(2));
+        modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '三会' + WX[huaWx] + '局（化成，' + huaReason + '）：藏干' + Math.round(alpha * 100) + '%→' + WX[huaWx] + '(' + Math.round((1 - alpha) * 100) + '%保留原气)');
       } else {
         modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '三会' + WX[huaWx] + '局（不化，月令' + WX[monthWx] + '非' + WX[huaWx] + '）：藏干互绊×' + (1 - alpha).toFixed(2));
       }
@@ -1353,14 +1357,15 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
       var monthWx = getSeasonWx(branches[1]);
       var congShi3 = congShiHua(huaWx);
       var huaSuccess3 = (monthWx === huaWx) || congShi3;
-      var alpha3 = huaSuccess3 ? 0.9 : 0.3;
+      // 化成：藏干 85% 转化为合化五行、15% 保留原气（力量不削减）；不化：互绊 ×0.7
+      var alpha3 = 0.3; // 不化时的互绊折损
       for (var k = 0; k < rel.idxs.length; k++) {
         if (huaSuccess3) branchTransform[rel.idxs[k]] = { transform: true, targetWx: huaWx, ratio: 0.85 };
-        branchMul[rel.idxs[k]] *= (1 - alpha3);
+        else branchMul[rel.idxs[k]] *= (1 - alpha3);
       }
       var huaReason3 = (monthWx === huaWx) ? '月令当旺' : '从势(' + WX[huaWx] + '本气占3支)';
       if (huaSuccess3) {
-        modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '三合' + WX[huaWx] + '局（化成，' + huaReason3 + '）：藏干85%→' + WX[huaWx] + '(15%保留原气)，力量×' + (1 - alpha3).toFixed(2));
+        modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '三合' + WX[huaWx] + '局（化成，' + huaReason3 + '）：藏干85%→' + WX[huaWx] + '(15%保留原气)');
       } else {
         modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '三合' + WX[huaWx] + '局（不化）：藏干互绊×' + (1 - alpha3).toFixed(2));
       }
@@ -1393,15 +1398,16 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
       var alphaBan = (banHuaSuccess ? 0.45 : 0.15) * banDistMul * dupeBonus;
       alphaBan = Math.min(alphaBan, 0.65); // 安全上限：半三合不应超过三合(0.9)
       var ratioBan = banHuaSuccess ? Math.min(0.6 * banDistMul * dupeBonus, 0.85) : 0;
+      // 化成：藏干按 ratioBan 转化为合化五行（力量不削减）；不化：合力牵绊 ×(1-alphaBan)
       for (var k = 0; k < rel.idxs.length; k++) {
         if (banHuaSuccess && ratioBan > 0.01) branchTransform[rel.idxs[k]] = { transform: true, targetWx: huaWx, ratio: ratioBan };
-        branchMul[rel.idxs[k]] *= (1 - alphaBan);
+        else branchMul[rel.idxs[k]] *= (1 - alphaBan);
       }
       var banDistNote = minBanDist >= 2 ? '，隔柱衰减×' + banDistMul.toFixed(1) : '';
       var dupeNote = dupeBranch > 0 ? '，重复支加成×' + dupeBonus.toFixed(1) : '';
       var banReason = (monthWx === huaWx) ? '月令' + WX[monthWx] + '当旺' : '从势(' + WX[huaWx] + '本气占3支)';
       if (banHuaSuccess) {
-        modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '半三合' + WX[huaWx] + '局（化成，' + banReason + banDistNote + dupeNote + '）：藏干' + Math.round(ratioBan * 100) + '%→' + WX[huaWx] + '，力量×' + (1 - alphaBan).toFixed(2));
+        modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '半三合' + WX[huaWx] + '局（化成，' + banReason + banDistNote + dupeNote + '）：藏干' + Math.round(ratioBan * 100) + '%→' + WX[huaWx] + '(' + Math.round((1 - ratioBan) * 100) + '%保留原气)');
       } else {
         modNotes.push(rel.branches.map(function (b) { return DZ[b]; }).join('') + '半三合' + WX[huaWx] + '局（不化' + banDistNote + dupeNote + '）：合力牵绊×' + (1 - alphaBan).toFixed(2));
       }
@@ -1424,8 +1430,8 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
       branchMul[rel.j] *= xMul_j;
       var dFactor = distDecay(rel.i, rel.j);
       var distNote = (dFactor < 1 && !heXI && !heXJ && (baseMul_i < 1 || baseMul_j < 1)) ? '(距离衰减' + Math.round((1 - dFactor) * 100) + '%)' : '';
-      var xNoteI = heXI ? (heXI === 'full' ? '×1.00(合解刑，三会完全化解)' : '×0.95(合解刑，合力消耗)') : '×' + xMul_i.toFixed(2) + distNote;
-      var xNoteJ = heXJ ? (heXJ === 'full' ? '×1.00(合解刑，三会完全化解)' : '×0.95(合解刑，合力消耗)') : '×' + xMul_j.toFixed(2) + distNote;
+      var xNoteI = heXI ? (heXI === 'full' ? '×1.00(合解刑，三会完全化解)' : '×0.98(合解刑，合力消耗)') : '×' + xMul_i.toFixed(2) + distNote;
+      var xNoteJ = heXJ ? (heXJ === 'full' ? '×1.00(合解刑，三会完全化解)' : '×0.98(合解刑，合力消耗)') : '×' + xMul_j.toFixed(2) + distNote;
       modNotes.push(DZ[rel.d1] + DZ[rel.d2] + '相刑：' + DZ[rel.d1] + '(' + ['年', '月', '日', '时'][rel.i] + '支)' + xNoteI + '、' + DZ[rel.d2] + '(' + ['年', '月', '日', '时'][rel.j] + '支)' + xNoteJ);
     } else if (rel.type === '六害') {
       // 害: 受害方藏干减力10%，加距离衰减
@@ -1649,7 +1655,7 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
 // §6 DAY MASTER STRENGTH & TEN GODS
 // ══════════════════════════════════════
 
-function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang) {
+function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang, monthTransformed) {
   // 同方 A(w0) = {w0, G^{-1}(w0)} (self + 印星)
   var wYin = wxFanSheng(w0); // 生我者
   var S_tong = (Vstar[w0] || 0) + (Vstar[wYin] || 0);
@@ -1663,7 +1669,7 @@ function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang) {
   var kw = kongWang || [];
   var monthKw = kw.indexOf(monthBranch) >= 0;
   // 月支参与合化的检测：简化判断（依赖上游 branchTransform 状态，如不可得则按非合化处理）
-  var monthTransformed = false; // placeholder，实装时可由上游传入
+  monthTransformed = !!monthTransformed; // 月支参与合化（由 applyDzEffects 的 branchTransform[1] 传入）
   var MONTH_WT = (monthKw || monthTransformed) ? 0.55 : 0.85;
   var OTHER_WT = (1 - MONTH_WT) / 3;
   var gamma0 = 0;
@@ -3658,25 +3664,32 @@ function calcDaYun(pillars, gender, birthYear) {
   var startAge = Math.floor(deltaDays / 3);
   var remainder = deltaDays % 3;
   var startMonths = Math.round(remainder * 4);
+  if (startMonths >= 12) { startAge += 1; startMonths -= 12; } // 余数四舍五入到 12 个月时进位为 1 岁
   if (startAge > 10) startAge = Math.round(deltaDays / 3); // sanity
 
-  // Generate 大运 sequence (8-9 periods)
+  // Generate 大运 sequence (9 periods)
+  // 交运时刻 = 出生时刻 + (Δ天/3) 年；yr0 取交运时刻（北京时间）所在的公历年。
+  // （旧版用 出生年 + 起运岁，忽略了起运月数与出生月份，约半数大运的起始年份早了一年）
+  var startYearsExact = deltaDays / 3;
+  function transitYearOf(tjd) { return jdnToGregorian(Math.floor(tjd + 8 / 24 + 0.5)).y; }
   var periods = [];
-  var startYear = birthYear + startAge;
   for (var i = 1; i <= 9; i++) {
     var n = ((n_month + epsilon * i) % 60 + 60) % 60;
     var t = n % 10, d = n % 12;
     var age0 = startAge + (i - 1) * 10;
     var age1 = age0 + 9;
-    var yr0 = birthYear + age0;
-    var yr1 = birthYear + age1;
+    var transitJD = jd + (startYearsExact + (i - 1) * 10) * 365.2422;
+    var yr0 = transitYearOf(transitJD);
     var ss = shiShen(pillars.dayMaster, t);
     periods.push({
       n: n, t: t, d: d, ss: ss,
-      age0: age0, age1: age1, yr0: yr0, yr1: yr1,
+      age0: age0, age1: age1, yr0: yr0, yr1: yr0 + 9, transitJD: transitJD,
       name: TG[t] + DZ[d], god: shiShenName(ss)
     });
   }
+  // 相邻大运首尾衔接（交运日恰在年初/年末时，个别大运可能为 9 或 11 年）
+  for (var k = 0; k < periods.length - 1; k++) periods[k].yr1 = periods[k + 1].yr0 - 1;
+  var startYear = periods[0].yr0;
 
   return { epsilon: epsilon, startAge: startAge, startMonths: startMonths, startYear: startYear, periods: periods, direction: epsilon === 1 ? '顺排' : '逆排' };
 }
@@ -3749,7 +3762,7 @@ function calcYearFortune(year, pillars, daYun, strength, usefulGod, gammaVec) {
     // 流年克大运：大运天干五行受挫，减30%
     delta[wDyT] *= 0.7;
   } else if (dyRestrainsFlow) {
-    // 大运克流年：流年天干五行受挫，减20%（较轻，因流年本已乘0.8）
+    // 大运克流年：流年天干五行受挫，减20%（较流年克大运的30%为轻）
     delta[wFlT] *= 0.8;
   }
 
@@ -3855,7 +3868,7 @@ function calcPreciseTransitDates(pillars, daYun, birthYear) {
     transitJDs.push({
       period: daYun.periods[i],
       transitJD: transitJD,
-      transitDate: jdToDateStr(transitJD),
+      transitDate: jdToDateStr(transitJD + 8 / 24), // birthJD 为 UT，显示为北京时间
       age: yearsFromBirth
     });
   }
@@ -3890,16 +3903,20 @@ function calcMonthFortune(year, monthIdx, pillars, daYun, strength, usefulGod, g
   // 流月干支
   var fm = getFlowMonthGZ(t_flow, monthIdx);
 
-  // 构建五行增量：大运(权重1.0) + 流年(0.8) + 流月(0.5)
+  // 构建五行增量：大运(权重1.0) + 流年(天干1.2，与 calcYearFortune 一致) + 流月(0.5)
+  // 大运/流年地支落原局空亡 → 藏干 ×0.8（与 calcYearFortune 一致）
+  var kw = (pillars && pillars.kongWang) || [];
   var delta = [0, 0, 0, 0, 0];
   // 大运
   delta[tgWx(currentDY.t)] += 1.0;
+  var dyKwMul = kw.indexOf(currentDY.d) >= 0 ? 0.8 : 1.0;
   var cgDy = CANG_GAN[currentDY.d];
-  for (var k = 0; k < cgDy.length; k++) delta[tgWx(cgDy[k].t)] += cgDy[k].w;
+  for (var k = 0; k < cgDy.length; k++) delta[tgWx(cgDy[k].t)] += cgDy[k].w * dyKwMul;
   // 流年
-  delta[tgWx(t_flow)] += 0.8;
+  delta[tgWx(t_flow)] += 1.2;
+  var flKwMul = kw.indexOf(d_flow) >= 0 ? 0.8 : 1.0;
   var cgFl = CANG_GAN[d_flow];
-  for (var k = 0; k < cgFl.length; k++) delta[tgWx(cgFl[k].t)] += cgFl[k].w * 0.8;
+  for (var k = 0; k < cgFl.length; k++) delta[tgWx(cgFl[k].t)] += cgFl[k].w * flKwMul;
   // 流月
   delta[tgWx(fm.t)] += 0.5;
   var cgFm = CANG_GAN[fm.d];
@@ -3979,7 +3996,7 @@ function calcFullChart(Y, M, D, h, lon, hh, mm, gender, lateZiMode) {
   pillars.dayMasterWxOrig = pillars.dayMasterWx;
   if (eff.stemTransform[2]) pillars.dayMasterWx = eff.stemTransform[2].targetWx;
   var temp = calcTemperature(pillars);
-  var str = calcDayMasterStrength(eff.Vmc, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang);
+  var str = calcDayMasterStrength(eff.Vmc, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang, !!(eff.branchTransform && eff.branchTransform[1]));
   var gammaVec = calcGammaVector(pillars.branches);
   var ug = selectUsefulGod(pillars.dayMasterWx, str.r, eff.Vmc, mc.ws, temp.H, str.hasRoot, pillars.stems, pillars.branches);
   var clarity = calcClarity(pillars, eff.Vmc, ug, str, eff);

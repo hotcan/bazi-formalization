@@ -1,7 +1,7 @@
 // 时柱验证测试：100 盘随机 1900-2000
 // 对每个盘：
 //   1. 独立计算时支 d_hour (基于真太阳时)
-//   2. 独立计算时干 t_hour = (2*(t_day%5) + d_hour) % 10
+//   2. 独立计算时干 t_hour = (2*(t_day%5) + d_hour) % 10（sameDay 晚子时用次日日干）
 //   3. 与系统输出对比
 //   4. 特别检查：晚子时（23:xx）两派模式下日柱/时柱的组合
 var fs = require('fs');
@@ -52,7 +52,9 @@ for (var i = 0; i < N; i++) {
 
   // ─ 独立验证 ─
   var refD = refHourBranch(trueHH, trueMM);
-  var refT = refHourStem(sysDayT, refD);
+  // sameDay 派的晚子时（23:xx）属于次日子时：时干按次日日干起
+  var refBaseStem = (p.tsAdj.isLateZi && !advanceDay) ? (sysDayT + 1) % 10 : sysDayT;
+  var refT = refHourStem(refBaseStem, refD);
 
   var bmatch = (sysHourD === refD);
   var tmatch = (sysHourT === refT);

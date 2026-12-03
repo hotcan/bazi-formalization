@@ -54,7 +54,12 @@
   .sep { text-align:center; margin:40px 0; color:var(--border); letter-spacing:1em; }
   td.left { text-align:left; }
   code { background:#f0ece3; padding:1px 5px; border-radius:3px; font-size:.9em; font-family:"SF Mono","Menlo","Consolas",monospace; }
-  @media(max-width:600px){ body{padding:20px 16px;} }
+  .katex-display { overflow-x:auto; overflow-y:hidden; padding:2px 0; }
+  @media(max-width:600px){
+    body{padding:20px 16px;}
+    table{display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; font-size:.85em;}
+    th,td{padding:6px 8px;}
+  }
 </style>
 </head>
 <body>
@@ -62,17 +67,30 @@
 <h1>中华命理学的形式化分析</h1>
 <p class="subtitle">A Mathematical Formalization of Chinese Astrological Destiny Analysis</p>
 
-<p style="text-align:center;color:#666;margin-bottom:40px;font-size:0.95em;">v2.2 · 2026 年 4 月</p>
+<p style="text-align:center;color:#666;margin-bottom:40px;font-size:0.95em;">v2.3 · 2026 年 12 月</p>
 
 <h2 class="ch-title" id="preface">引言</h2>
 
-<p>上个月笔者有幸在复旦大学&quot;哲学课堂&quot;上修习王德峰教授开设的 <strong>《中华命理学》</strong>课程。王教授以深厚的哲学功底和独到的人文视角，将八字命理学从民间技艺提升为一套可以严肃讨论的知识体系。课程中，天干地支的阴阳五行配属、藏干旺衰的量化推演、十神格局的逻辑判断，处处蕴含着精巧的组合结构——这些结构与现代代数学中的循环群、陪集分解、线性映射有着天然的对应关系。</p>
+<p>笔者有幸在复旦大学&quot;哲学课堂&quot;上修习王德峰教授开设的 <strong>《中华命理学》</strong>课程。王教授以深厚的哲学功底和独到的人文视角，将八字命理学从民间技艺提升为一套可以严肃讨论的知识体系。课程中，天干地支的阴阳五行配属、藏干旺衰的量化推演、十神格局的逻辑判断，处处蕴含着精巧的组合结构——这些结构与现代代数学中的循环群、陪集分解、线性映射有着天然的对应关系。</p>
 
 <p>出于对这一传统知识体系的兴趣，也出于数学训练的本能，笔者尝试用形式化的数学语言重新表述八字命理的核心理论，并将其实现为可验证的算法。本文的目标并非"证明"命理学的科学性，而是<strong>将其内部逻辑结构显式化</strong>：当我们把阴阳定义为 $\mathbb{Z}/2\mathbb{Z}$、五行定义为 $\mathbb{Z}/5\mathbb{Z}$、天干和地支分别定义为 $\mathbb{Z}/10\mathbb{Z}$ 和 $\mathbb{Z}/12\mathbb{Z}$ 之后，许多传统口诀（如五虎遁、五鼠遁、合冲害的关系）便自然地化为可验证的代数等式，而非需要死记硬背的经验规则。</p>
 
 <p><strong>预备知识。</strong>本文主要使用：模运算与循环群（$\mathbb{Z}/n\mathbb{Z}$）、向量空间与线性映射、矩阵运算、基本优化概念。大致对应理工科本科一、二年级的<strong>线性代数</strong>与<strong>抽象代数初步</strong>。</p>
 
-<p>全文共八章。第一章定义阴阳、五行、天干、地支、六十甲子，建立基于太阳黄经和真太阳时的天文学输入接口并新增晚子时派别的显式选择；第二章展开地支藏干并建立包含位置权重与空亡折损的五行量化向量；第三章刻画五行生克关系与四时旺衰修正；第四章形式化干支合冲刑害；第五章量化日主强弱与用神选取，并建立真假神、格局保护与源流评级等辅助判定；第六章给出十神判定、八正格与格局气质画像；第七章建立大运流年的动态模型，加入软饱和与置信区间；第八章将前七章整合为一套六步论命算法。附录列出符号总表，致谢殿后。</p>
+<p>全文共八章。第一章定义阴阳、五行、天干、地支、六十甲子，建立基于太阳黄经和真太阳时的天文学输入接口并新增晚子时派别的显式选择；第二章展开地支藏干并建立包含位置权重与空亡折损的五行量化向量；第三章刻画五行生克关系与四时旺衰修正；第四章形式化干支合冲刑害；第五章量化日主强弱与用神选取，并建立真假神、格局保护与源流评级等辅助判定；第六章给出十神判定、八正格与格局气质画像；第七章建立大运流年的动态模型，加入软饱和与参数敏感区间；第八章将前七章整合为一套六步论命算法。附录列出符号总表，致谢殿后。</p>
+
+<div class="rmk-block"><span class="label">v2.3 修订说明（2026-12）</span>
+  <p>本版对照计算代码逐条校核，修正了以下问题（标 ★ 者同时修正了代码，会改变部分命盘的结果）：</p>
+  <ul>
+    <li>★ 真太阳时跨午夜时，日柱改按真太阳时所在日排（§1.7）。</li>
+    <li>★ "晚子时归本日"派的时干改按次日日干起；"子初换日"派不再把出生时刻本身推后一天，避免节气前夜 23 点出生被误排到下一个月（§1.8）。</li>
+    <li>★ 三会、三合、半三合"化成"时按比例转化，不再先削减总力量（§4.5）。</li>
+    <li>★ 月支参与合化时的月令权重 0.55 实际生效（§5.1）；起运月份不再出现"12 个月"（§7.1）。</li>
+    <li>★ 流月计算中流年、大运的权重与流年计算对齐（流年天干 1.2）。</li>
+    <li>文档与代码对齐：丑、戌藏干的中余气顺序（§2.3），午未合化火（§4.2），冲战三级与合局参数（§4.5–4.6），扶抑、调候、泄秀、假从规则的具体阈值（第五章），流年动态旺衰与饱和公式（§7.2），9 组采样取中位数（§7.4）。</li>
+    <li>其他：JDN 偏移说明、均时差改为 Meeus 级数、夏令时示例、海外出生的输入说明、广义中国剩余定理、地支关系的代数刻画（命题 4.1），以及符号去重（$\beta, \delta, \omega, V^*$）。</li>
+  </ul>
+</div>
 
 <div class="toc">
   <div class="toc-title">目录</div>
@@ -91,7 +109,7 @@
     <li class="ch"><a href="#ch6">第六章 &nbsp; 十神与格局</a></li>
     <li class="sec"><a href="#s61">6.1 十神定义</a> · <a href="#s62">6.2 十神判定</a> · <a href="#s63">6.3 地支十神</a> · <a href="#s64">6.4 格局判定</a> · <a href="#s65">6.5 格局气质画像</a></li>
     <li class="ch"><a href="#ch7">第七章 &nbsp; 大运与流年</a></li>
-    <li class="sec"><a href="#s71">7.1 大运起法</a> · <a href="#s72">7.2 流年增量</a> · <a href="#s73">7.3 综合系数 F</a> · <a href="#s74">7.4 软饱和与置信区间</a></li>
+    <li class="sec"><a href="#s71">7.1 大运起法</a> · <a href="#s72">7.2 流年增量</a> · <a href="#s73">7.3 综合系数 F</a> · <a href="#s74">7.4 软饱和与参数敏感区间</a></li>
     <li class="ch"><a href="#ch8">第八章 &nbsp; 论命算法</a></li>
     <li class="sec"><a href="#s81">六步流程</a></li>
     <li class="ch"><a href="#appendix">附录 &nbsp; 符号总表</a></li>
@@ -127,13 +145,13 @@
 <h2 id="s14">1.4 &nbsp; 地支</h2>
 <div class="def-block"><span class="label">定义 1.4（地支群）</span>
   <p>$D = \mathbb{Z}/12\mathbb{Z}$：子(0) 丑(1) 寅(2) 卯(3) 辰(4) 巳(5) 午(6) 未(7) 申(8) 酉(9) 戌(10) 亥(11)。</p>
-  <p>地支的主五行与阴阳由下表给出（子午当阳、寅申当阳、辰戌当阳、丑未当阴、卯酉当阴、巳亥当阴）。</p>
+  <p>地支阴阳按序号奇偶：$d$ 为偶数者为阳（子、寅、辰、午、申、戌），奇数者为阴（丑、卯、巳、未、酉、亥）。地支五行与藏干见 §2.2–2.3。</p>
 </div>
 
 <h2 id="s15">1.5 &nbsp; 六十甲子</h2>
 <div class="def-block"><span class="label">定义 1.5（甲子群）</span>
   <p>$G = \{(t, d) \in T \times D : t \equiv d \pmod 2\}$，$|G| = 60$。同构于 $\mathbb{Z}/60\mathbb{Z}$。</p>
-  <p>甲子序号 $n \in \{0, 1, \ldots, 59\}$ 与 $(t, d)$ 的映射：$t = n \bmod 10$，$d = n \bmod 12$（中国剩余定理确保双射）。</p>
+  <p>甲子序号 $n \in \{0, 1, \ldots, 59\}$ 与 $(t, d)$ 的映射：$t = n \bmod 10$，$d = n \bmod 12$。由于 $\gcd(10, 12) = 2$，这里用的是中国剩余定理的推广形式：方程组 $n \equiv t \pmod{10}$、$n \equiv d \pmod{12}$ 有解当且仅当 $t \equiv d \pmod 2$，且解在模 $\operatorname{lcm}(10,12) = 60$ 下唯一，故 $n \mapsto (t,d)$ 是 $\mathbb{Z}/60\mathbb{Z} \to G$ 的双射。</p>
 </div>
 
 <h2 id="s16">1.6 &nbsp; 四柱与八字</h2>
@@ -157,42 +175,46 @@ $$\tilde Y = \begin{cases} Y, & \mathrm{JD}_\text{出生} \geq \mathrm{JD}_\text
 </div>
 
 <h3>日柱（儒略日）</h3>
-<p>$n_d = (\mathrm{JDN} + 49) \bmod 60$，其中儒略日号（JDN，Julian Day Number）从公元前 4713 年 1 月 1 日起计。偏移量 49 使 JDN=0 对应甲子日。</p>
+<p>$n_d = (\mathrm{JDN} + 49) \bmod 60$，其中儒略日号（JDN，Julian Day Number）从公元前 4713 年 1 月 1 日起计。偏移量 49 使 $\mathrm{JDN} \equiv 11 \pmod{60}$ 的日子为甲子日（例：1949 年 10 月 1 日，JDN = 2433191，为甲子日；2000 年 1 月 1 日，JDN = 2451545，为戊午日）。</p>
 
 <h3>时柱（五鼠遁）</h3>
-<p>$t_h = (2(t_d \bmod 5) + d_h) \bmod 10$，其中 $d_h$ 为时支（子时 $d_h = 0$，丑时 $d_h = 1$ …）。</p>
+<p>$t_h = (2(t_d \bmod 5) + d_h) \bmod 10$，其中 $d_h$ 为时支（子时 $d_h = 0$，丑时 $d_h = 1$ …）。晚子时（23:00–24:00）的时干取法见 §1.8。</p>
 
 <h3>真太阳时修正</h3>
 <p>命理取真太阳时而非北京时。真太阳时 = 北京时 + 经度差修正 + 均时差（EoT，Equation of Time）：</p>
-$$\Delta t = (\mathrm{经度} - 120) \times 4\text{ 分钟} \quad + \quad \text{均时差}(\mathrm{JD})$$
-<p>均时差使用近似公式：$\text{EoT}(B) = 9.87 \sin(2B) - 7.53 \cos(B) - 1.5 \sin(B)$，其中 $B = 2\pi(N - 81)/365$，$N$ 为一年中的日序（1 月 1 日为 1）。修正后的小时分钟 $(\text{时}', \text{分}')$ 用于判定时辰 $d_h$。</p>
+$$\Delta t = (\text{经度} - 120) \times 4\text{ 分钟} \quad + \quad \text{均时差}(\mathrm{JD})$$
+<p>均时差采用 Meeus《天文算法》中的级数公式（误差约数秒）：</p>
+$$\begin{aligned}\text{EoT} = {} & y\sin 2L_0 - 2e\sin M + 4ey\sin M\cos 2L_0 \\ & - \tfrac12 y^2\sin 4L_0 - \tfrac54 e^2\sin 2M\end{aligned}$$
+<p>结果为弧度，乘以 229.18 换算为分钟。</p>
+<p>其中 $T = (\mathrm{JD} - 2451545)/36525$，太阳平黄经 $L_0 = 280.46646° + 36000.76983°\,T$，平近点角 $M = 357.52911° + 35999.05029°\,T$，轨道偏心率 $e = 0.016708634 - 0.000042037\,T$，$y = \tan^2(\varepsilon_\odot/2)$，$\varepsilon_\odot = 23.439291° - 0.0130042°\,T$ 为黄赤交角。粗略估算时也可用近似式 $9.87\sin 2B - 7.53\cos B - 1.5\sin B$（$B = 2\pi(N-81)/365$，$N$ 为年内日序），二者相差通常不超过 1 分钟。修正后的时分 $(\text{时}', \text{分}')$ 用于判定时辰 $d_h$。</p>
 
 <h3>夏令时与其他时区</h3>
 <p>实际录入的"出生时间"未必直接对应北京标准时（CST，UTC+8），还需考虑以下两种偏移：</p>
 
 <p><strong>① 夏令时（DST，Daylight Saving Time）。</strong>中华人民共和国曾在 <strong>1986–1991</strong> 年间施行夏令时（每年 4 月中旬至 9 月中旬把时钟拨快 1 小时）。这一时段出生者，户口本/医院记录登记的时间通常是<strong>夏令时本地钟面时间</strong>，需先回退 1 小时还原为标准时（CST），再做真太阳时修正：</p>
 $$t_\text{标准} = t_\text{记录} - 1\text{ 小时} \quad (\text{若 } t_\text{记录} \in \text{DST 区间})$$
-<p>具体施行区间逐年不同，系统内置 <code>dst</code> 检测表逐日精确判定。一个常见的副作用：在 DST 切换日的边界附近（如 5 月 4 日 1:30）对外标记的时间在标准时下回退到前一日，可能导致<strong>日柱直接换天</strong>，进而八字全盘改变。</p>
+<p>具体施行区间逐年不同（例如 1986 年为 5 月 4 日 02:00 至 9 月 14 日 02:00），系统内置 <code>dst</code> 检测表逐日精确判定。一个常见的副作用：夏令时期间登记在 <strong>00:00–00:59</strong> 的出生时间，回退 1 小时后落到<strong>前一日 23:xx</strong>，可能导致<strong>日柱换天</strong>（并触发晚子时规则，§1.8），进而八字全盘改变。</p>
 
-<p><strong>② 非中国大陆出生（其他时区）。</strong>命理意义上的"时辰"基于<strong>当地真太阳时</strong>，与所在国家行政时区无关。海外出生者需按以下流程：</p>
+<p><strong>② 非中国大陆出生（其他时区）。</strong>命理意义上的"时辰"基于<strong>当地真太阳时</strong>，与所在国家行政时区无关。原理上的流程为：</p>
 <ol>
   <li>取出生时刻 $t_\text{当地}$（出生证明所记的当地钟面时间）；</li>
   <li>按出生地行政时区 UTC 偏移换算为 UTC：$t_\text{UTC} = t_\text{当地} - \mathrm{TZ}_\text{当地}$（如纽约冬季 $\mathrm{TZ}=-5$，东京 $\mathrm{TZ}=+9$）；</li>
   <li>转换到出生地<strong>真太阳时</strong>：$t_\text{真太阳} = t_\text{UTC} + \mathrm{lon}_\text{当地} \times 4\text{ 分钟} + \text{均时差}$；</li>
   <li>用 $t_\text{真太阳}$ 判定时支 $d_h$ 与日柱。</li>
 </ol>
-<p>若仅给出"北京时间换算"（如海外华人填写时已折算到 UTC+8），则等价于先把当地时刻换成 UTC 再加 8 小时；本系统将其视为北京时输入，再按出生地经度做经度差修正。<strong>注意</strong>：海外出生时录入"北京时间"是常见误区——例如美国西海岸（约 lon=−122°）出生者，若用北京时输入再扣 $(−122 − 120) \times 4 = −968$ 分钟（约 −16 小时），即等效于直接用 UTC 起算；与正确流程结果一致，但在 DST 等情形下易出错。建议外籍/海外用户直接录入<strong>当地标准时 + 当地经度 + 当地时区偏移</strong>。</p>
+<p>本系统的所有输入均视为<strong>北京时间（UTC+8）</strong>。由于 $t_\text{北京} = t_\text{UTC} + 8\text{ 小时}$，而真太阳时修正为 $(\mathrm{lon} - 120) \times 4$ 分钟，二者相加正好等于上式 $t_\text{UTC} + \mathrm{lon} \times 4$ 分钟：<strong>只要把当地钟面时间（先扣除当地夏令时）换算为北京时间，再配合出生地经度，结果与上述流程完全一致</strong>。例如美国西海岸（约 lon = −122°）出生者，北京时间再扣 $(−122 − 120) \times 4 = −968$ 分钟（约 −16 小时）即得当地真太阳时。<strong>注意</strong>：当前网页版只提供国内城市的经度选择，海外出生地的经度尚无法直接录入；计算核心 <code>calcPillars</code> 接受任意经度。</p>
 
-<p><strong>③ 真太阳时跨日。</strong>经度修正可能把某个时刻拉到前一天 23:xx 或后一天 0:xx。系统在判定日柱与晚子时（§1.8）时，使用的是修正后的真太阳时所在日，而非原录入日期。</p>
+<p><strong>③ 真太阳时跨日。</strong>经度修正可能把某个时刻拉到前一天 23:xx 或后一天 0:xx。系统在判定日柱与晚子时（§1.8）时，使用的是修正后的真太阳时所在日，而非原录入日期：记跨日数 $s_\text{日} \in \{-1, 0, +1\}$，日柱用 $\mathrm{JDN} + s_\text{日}$。例如经度 100° 处北京时间 6 月 15 日 00:30，真太阳时为 6 月 14 日 23:09，日柱按 6 月 14 日、并按晚子时处理。年柱、月柱与起运则始终按出生的绝对时刻（UTC）与节气比较，不受此影响。<span class="note">（v2.3 修正：此前版本仅修正了时辰，日柱仍按录入日期计算。）</span></p>
 
 <h2 id="s18">1.8 &nbsp; 晚子时派别</h2>
 <div class="def-block"><span class="label">定义 1.7（晚子时与日柱归属）</span>
   <p>真太阳时落在 $[23:00, 00:00)$ 区间的子时，称为<strong>晚子时</strong>（或夜子时）。日柱归属存在两派：</p>
   <ul>
-    <li><strong>晚子时归本日派</strong>（参数 <code>sameDay</code>，主流）：日柱不推进，时柱从当日日干推算。</li>
-    <li><strong>子初换日派</strong>（参数 <code>nextDay</code>）：儒略日号加 1（$\mathrm{JDN} \gets \mathrm{JDN}+1$），日柱用次日，时柱从新日干推算。</li>
+    <li><strong>晚子时归本日派</strong>（参数 <code>sameDay</code>，又称夜子时派）：日柱不推进；晚子时视为<strong>次日的子时</strong>，时干按次日日干起：$t_h = 2\big((t_d + 1) \bmod 5\big) \bmod 10$。</li>
+    <li><strong>子初换日派</strong>（参数 <code>nextDay</code>）：以 23:00 为日界，儒略日号加 1（$\mathrm{JDN} \gets \mathrm{JDN}+1$），日柱用次日，时干按新日干起。</li>
   </ul>
-  <p>两派结论可能完全不同。系统显式提供晚子时模式选项 $\ell \in \{\text{归本日}, \text{换日}\}$，默认"归本日"。</p>
+  <p>两派的<strong>时柱相同</strong>，日柱相差一天，日主可能完全不同。两派各有传承，学界并无定论；系统显式提供晚子时模式选项 $\ell \in \{\text{归本日}, \text{换日}\}$，默认"归本日"。晚子时派别只影响日柱、时柱，出生的绝对时刻（用于立春、节气、起运）不变。</p>
+  <p class="note">v2.3 修正：此前"归本日"模式的时干按当日日干起，导致同一天 00:30（早子时）与 23:30（晚子时）排出完全相同的四柱。</p>
 </div>
 
 <!-- ═══════════════════════ 第二章 ═══════════════════════ -->
@@ -222,7 +244,7 @@ $$t_\text{标准} = t_\text{记录} - 1\text{ 小时} \quad (\text{若 } t_\text
 <table>
   <tr><th>地支</th><th>本气</th><th>中气 $(\alpha=0.3)$</th><th>余气 $(\alpha=0.1)$</th></tr>
   <tr><td>子</td><td>癸(1.0)</td><td>—</td><td>—</td></tr>
-  <tr><td>丑</td><td>己(0.6)</td><td>辛(0.3)</td><td>癸(0.1)</td></tr>
+  <tr><td>丑</td><td>己(0.6)</td><td>癸(0.3)</td><td>辛(0.1)</td></tr>
   <tr><td>寅</td><td>甲(0.6)</td><td>丙(0.3)</td><td>戊(0.1)</td></tr>
   <tr><td>卯</td><td>乙(1.0)</td><td>—</td><td>—</td></tr>
   <tr><td>辰</td><td>戊(0.6)</td><td>乙(0.3)</td><td>癸(0.1)</td></tr>
@@ -231,10 +253,10 @@ $$t_\text{标准} = t_\text{记录} - 1\text{ 小时} \quad (\text{若 } t_\text
   <tr><td>未</td><td>己(0.6)</td><td>丁(0.3)</td><td>乙(0.1)</td></tr>
   <tr><td>申</td><td>庚(0.6)</td><td>壬(0.3)</td><td>戊(0.1)</td></tr>
   <tr><td>酉</td><td>辛(1.0)</td><td>—</td><td>—</td></tr>
-  <tr><td>戌</td><td>戊(0.6)</td><td>丁(0.3)</td><td>辛(0.1)</td></tr>
+  <tr><td>戌</td><td>戊(0.6)</td><td>辛(0.3)</td><td>丁(0.1)</td></tr>
   <tr><td>亥</td><td>壬(0.7)</td><td>甲(0.3)</td><td>—</td></tr>
 </table>
-<p class="note">子、卯、酉仅藏本气，系数为 1.0；午、亥仅藏本气与中气（无余气），本气取 0.7；其余地支三气俱全（0.6+0.3+0.1）。所有地支系数之和均为 1.0。</p>
+<p class="note">子、卯、酉仅藏本气，系数为 1.0；午、亥仅藏本气与中气（无余气），本气取 0.7；其余地支三气俱全（0.6+0.3+0.1）。所有地支系数之和均为 1.0。四库的中气取上一月本气（辰中乙、未中丁、戌中辛、丑中癸），余气为该库所藏之墓气（辰癸、未乙、戌丁、丑辛），与人元司令日数（9 天 vs 3 天）一致。</p>
 
 <h2 id="s24">2.4 &nbsp; 位置权重</h2>
 <div class="def-block"><span class="label">定义 2.2（位置权重）</span>
@@ -299,7 +321,7 @@ $$t_\text{标准} = t_\text{记录} - 1\text{ 小时} \quad (\text{若 } t_\text
   <tr><td>3</td><td>囚</td><td>0.7</td><td>克当令者反受牵制（$w$ 克 $w_s$）</td></tr>
   <tr><td>4</td><td>休</td><td>1.0</td><td>生当令者已退（$w$ 生 $w_s$）</td></tr>
 </table>
-<p>修正后 $V'_w = V_w \cdot \mu((w - w_s) \bmod 5)$。<span class="note">此排序对应代码 <code>WANG_SHUAI_MUL = [1.5, 1.2, 0.5, 0.7, 1.0]</code> 与 <code>WANG_SHUAI_NAME = ['旺', '相', '死', '囚', '休']</code>。</span></p>
+<p>修正后记为 $V^*_w = V_w \cdot \mu((w - w_s) \bmod 5)$（仅月令修正、尚未计合冲刑害）；再经第四章合冲刑害修正并重新施加月令系数后的向量记为 $V'$。<span class="note">此排序对应代码 <code>WANG_SHUAI_MUL = [1.5, 1.2, 0.5, 0.7, 1.0]</code> 与 <code>WANG_SHUAI_NAME = ['旺', '相', '死', '囚', '休']</code>。</span></p>
 
 <h2 id="s36">3.6 &nbsp; 十二长生宫</h2>
 <p>每个天干对十二地支有"十二长生"状态：长生、沐浴、冠带、临官、帝旺、衰、病、死、墓、绝、胎、养。对应旺衰系数 $\gamma \in [0.05, 1.2]$：</p>
@@ -311,7 +333,7 @@ $$t_\text{标准} = t_\text{记录} - 1\text{ 小时} \quad (\text{若 } t_\text
 <h3>通根判定</h3>
 <p>日主 $t_0$ 在地支 $d_i$ 通根当且仅当：</p>
 $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i): \varphi_T(t') = w_0$$
-<p class="note">即该支处于长生/冠带/临官/帝旺之一 <strong>且</strong> 藏干中含日主同类五行。二者缺一不算有根。合化日主时 $w_0$ 取合化后的五行。</p>
+<p class="note">即该支处于长生/冠带/临官/帝旺之一 <strong>且</strong> 藏干中含日主同类五行。二者缺一不算有根。合化日主时 $w_0$ 取合化后的五行。<br>此口径严于传统：传统上库根、余气根（如甲木见辰、丙火见戌）亦算有根，本系统不计，故从格判定偏宽。</p>
 
 <h2 id="s37">3.7 &nbsp; 地支六气</h2>
 <p>地支按温度与湿燥分为六类（出自《五行结构论》）：</p>
@@ -327,61 +349,99 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 
 <h2 id="s41">4.1 &nbsp; 天干五合</h2>
 <div class="def-block"><span class="label">定义 4.1（五合）</span>
-  <p>天干五合对：甲己(木土合化土)、乙庚(木金合化金)、丙辛(火金合化水)、丁壬(火水合化木)、戊癸(土水合化火)。定义为陪集 $\{(t, (t+5) \bmod 10)\}$。合化成功需月令或三支助力，详见 §4.5。</p>
+  <p>天干五合对：甲己(木土合化土)、乙庚(木金合化金)、丙辛(火金合化水)、丁壬(火水合化木)、戊癸(土水合化火)。即 $\{t, t'\}$ 为子群 $\{0, 5\} \le \mathbb{Z}/10\mathbb{Z}$ 的陪集 $t + \{0,5\}$（$t' = t + 5$）。合化成功的条件是月令当旺五行等于合化五行，详见 §4.5。</p>
 </div>
 
 <h2 id="s42">4.2 &nbsp; 地支六合、六冲与六害</h2>
 <table>
   <tr><th>关系</th><th>配对</th></tr>
-  <tr><td>六合</td><td>子丑(土)、寅亥(木)、卯戌(火)、辰酉(金)、巳申(水)、午未(土火)</td></tr>
+  <tr><td>六合</td><td>子丑(土)、寅亥(木)、卯戌(火)、辰酉(金)、巳申(水)、午未(火)</td></tr>
   <tr><td>六冲</td><td>子午、丑未、寅申、卯酉、辰戌、巳亥</td></tr>
   <tr><td>六害</td><td>子未、丑午、寅巳、卯辰、申亥、酉戌</td></tr>
 </table>
+<div class="thm-block"><span class="label">命题 4.1（地支关系的代数刻画）</span>
+  <p>在 $D = \mathbb{Z}/12\mathbb{Z}$ 中：</p>
+  <ul>
+    <li>六冲：$d' = d + 6$（即相差 $\mathbb{Z}/12\mathbb{Z}$ 的二阶元）；</li>
+    <li>六合：$d + d' \equiv 1 \pmod{12}$（关于 $\tfrac12$ 的反射）；</li>
+    <li>六害：$d + d' \equiv 7 \pmod{12}$（关于 $\tfrac72$ 的反射）；</li>
+    <li>三合：$d \equiv d' \pmod 4$，即三合局恰为子群 $\{0, 4, 8\}$ 的四个陪集（申子辰 $= 0 + \{0,4,8\}$，巳酉丑 $= 1 + \cdots$，寅午戌 $= 2 + \cdots$，亥卯未 $= 3 + \cdots$）；</li>
+    <li>三会：$\{3k+2,\, 3k+3,\, 3k+4\} \bmod 12$（$k = 0,1,2,3$），即按季节连续三支。</li>
+  </ul>
+  <p>上述关系可逐一枚举验证；代码中 <code>liuHe(d) = (1 − d) mod 12</code>、<code>liuChong(d) = (d + 6) mod 12</code>、<code>liuHai(d) = (7 − d) mod 12</code> 即此刻画。</p>
+</div>
 
 <h2 id="s43">4.3 &nbsp; 三合三会</h2>
 <table>
   <tr><th>类型</th><th>局</th></tr>
   <tr><td>三合局</td><td>申子辰(水)、亥卯未(木)、寅午戌(火)、巳酉丑(金)</td></tr>
   <tr><td>三会局</td><td>寅卯辰(木)、巳午未(火)、申酉戌(金)、亥子丑(水)</td></tr>
-  <tr><td>半三合</td><td>三合局去掉 1 支，保留 2 支（力量 0.6 于三合）</td></tr>
+  <tr><td>半三合</td><td>三合局去掉 1 支，保留 2 支（化成时 60% 转化，见 §4.5）</td></tr>
 </table>
 
 <h2 id="s44">4.4 &nbsp; 相刑</h2>
-<p>相刑包含无恩之刑（寅巳申）、恃势之刑（丑戌未）、无礼之刑（子卯）、自刑（辰辰、午午、酉酉、亥亥）。</p>
+<p>相刑包含恃势之刑（寅巳申）、无恩之刑（丑未戌）、无礼之刑（子卯）、自刑（辰辰、午午、酉酉、亥亥）。</p>
 
 <h2 id="s45">4.5 &nbsp; 合冲刑害量化</h2>
+<p>各关系以乘数作用于对应位置的力量：地支乘数 $m^D_i$（作用于该支全部藏干）、天干乘数 $m^T_i$。位置 $i, j$ 之间的距离衰减为</p>
+$$\delta(i,j) = \begin{cases} 0.9, & |i-j| = 1 \\ 0.4, & |i-j| = 2 \\ 0.1, & |i-j| = 3 \end{cases}$$
+$$\operatorname{dec}(m; i, j) = 1 - (1 - m)\,\delta(i,j)$$
+<p>即基础乘数 $m$ 的折损幅度按距离缩小（相邻柱几乎全额，年时相隔仅剩一成）。</p>
 
 <h3>六冲（冲战三级）</h3>
-<p>冲是最强力的地支关系，按冲的性质与双方力量差分三级：</p>
 <div class="def-block"><span class="label">定义 4.2（冲战三级）</span>
-  <p>设冲双方有效力量为 $e_1, e_2$（其中 $e_i = $ 地支本气藏干 $\times \lambda^D \times \mu$，即位置权重和月令旺衰修正后的力量），质量比 $r_m = \max(e_1, e_2)/\min(e_1, e_2)$。以日主阴阳区分外在/内在冲后：</p>
+  <p>按所冲地支的类型分三级（《五行结构论》）：</p>
   <ul>
-    <li><strong>众之战</strong>（$r_m > 5$，压倒性冲）：弱方力量 $\times 0.09$，强方 $\times 0.95$</li>
-    <li><strong>臣之战</strong>（$r_m \in [2, 5]$，中度对峙）：弱方 $\times 0.3$，强方 $\times 0.9$</li>
-    <li><strong>将之战</strong>（$r_m < 2$，势均力敌）：双方各 $\times 0.7$</li>
+    <li><strong>将之战</strong>：子午、卯酉（四正，气冲），冲烈系数 $g = 0.80$；</li>
+    <li><strong>臣之战</strong>：寅申、巳亥（四生，利冲），$g = 0.70$；</li>
+    <li><strong>众之战</strong>：辰戌、丑未（四库，土冲土），单独处理：双方土气 $\times 1.3$（越冲越旺），所藏其他五行 $\times 0.3$（杂气被碾碎）。</li>
   </ul>
-  <p>第 2 次及以后的同支冲，乘数按边际递减（$\times 0.95$ 的衰减因子）。天干相隔距离大时有距离衰减 $\times (0.9, 0.8)$。</p>
+  <p>对将之战、臣之战，设双方有效质量 $e_k = \mu(\text{本气五行}_k) \cdot \max(0.1,\, V^*_{\text{本气五行}_k})$（月令旺衰 × 命局中该五行的实力），质量比 $r_m = \max(e_1,e_2)/\min(e_1,e_2)$：</p>
+  <ul>
+    <li>$r_m \ge 3$（衰神冲旺）：弱方 $\times \big(0.05 + 0.15 \cdot 3/r_m\big)$，强方 $\times 0.95$；</li>
+    <li>$r_m < 3$：$m_1 = 1 - g\,\dfrac{e_2}{e_1+e_2}$，$m_2 = 1 - g\,\dfrac{e_1}{e_1+e_2}$。</li>
+  </ul>
+  <p>同一地支第 2 次及以后被冲时，只施加边际折损：$m \gets 1 - (1-m) \times 0.3$。合解冲见 §4.6。六冲不计距离衰减。</p>
 </div>
 
-<h3>六合</h3>
-<p>六合力 $\times 0.85$（合力牵绊），距离衰减类似；若月令是合化五行或三支助化，成立合化：藏干 85% 转化为合化五行，成功后 $V$ 重分配。</p>
+<h3>天干五合与天干相冲</h3>
+<ul>
+  <li><strong>五合</strong>：若同一天干同时参与两个以上五合（争合、妒合），这些合全部不成立。否则，月令当旺五行等于合化五行时<strong>合化成功</strong>：两干转为合化五行，力量 $\times \operatorname{dec}(0.8)$；不成功则两干互绊，$\times \operatorname{dec}(0.7)$。</li>
+  <li><strong>相冲</strong>：甲庚、乙辛、丙壬、丁癸（$t' = t + 6$，$t < 4$）。阳干相冲（外在矛盾）基础乘数 $0.70$；阴干相冲（内在矛盾）冲力 $\times 0.7$，即基础乘数 $1 - 0.3 \times 0.7 = 0.79$。一方已被合住时基础乘数改为 $0.75$（内在 $0.825$），双方都被合住则不冲。再乘距离衰减，同干多次被冲时边际 $\times 0.3$。</li>
+</ul>
+
+<h3>地支合局</h3>
+<p>合局成立且"化成"（月令当旺五行等于合化五行；三会、三合、半三合另可"从势化成"：命局四支中有三支本气即为该合化五行）时，参与各支的藏干按比例转化为合化五行，<strong>总力量不削减</strong>；不化时各支互绊减力：</p>
+<table style="font-size:.9em">
+  <tr><th>关系</th><th>化成：转化比例</th><th>不化：力量乘数</th></tr>
+  <tr><td>三会</td><td>95%（5% 保留原气）</td><td>$\times 0.5$</td></tr>
+  <tr><td>三合</td><td>85%（15% 保留原气）</td><td>$\times 0.7$</td></tr>
+  <tr><td>半三合</td><td>$\min(0.6\,b\,c,\ 0.85)$</td><td>$\times \big(1 - \min(0.15\,b\,c,\ 0.65)\big)$</td></tr>
+  <tr><td>六合</td><td>100%，力量 $\times \operatorname{dec}(0.8)$</td><td>$\times \operatorname{dec}(0.85)$</td></tr>
+</table>
+<p class="note">半三合中 $b$ 为隔柱系数（两支最近距离 $\le 1$ 取 1.0，$=2$ 取 0.7，$=3$ 取 0.4），$c$ 为重复支加成 $\min(1 + 0.2k,\ 1.4)$（$k$ 为重复出现的支数）。v2.3 修正：此前版本在"化成"时先把各支力量削减至 5%–55% 再转化，导致合化五行反而大幅减弱（如寅卯辰三会木局生于卯月，木的力量由 3.69 降至 0.28）；现改为按比例转化、不削减总量。</p>
 
 <h3>相刑（v2.2 再校准）</h3>
 <div class="def-block"><span class="label">定义 4.3（刑的量化）</span>
-  <p>刑为"无礼之刑"，主要作用于心性/人际，对五行力量影响较轻：</p>
+  <p>刑（自刑除外）主要作用于心性、人际，对五行力量影响较轻：</p>
   <ul>
-    <li>基础折损：受刑双方各 $\times 0.92$（原 v2.1 为 0.8，参照《三命通会》"刑不破根"修订）。</li>
-    <li>同支被多次刑时，第 2 次折损幅度 $\times 0.5$（边际递减）：若原应 $\times 0.92$，则第二次实际 $\times (1 - (1-0.92) \cdot 0.5) = \times 0.96$。</li>
-    <li>合解刑：被三会化解完全（$\times 1.00$），被三合/六合/半三合化解部分（$\times 0.98$）。</li>
-    <li>自刑：同元素内部摩擦，质量守恒（不减力），仅标记熵增。</li>
+    <li>基础折损：受刑双方各 $\times \operatorname{dec}(0.92)$（原 v2.1 为 0.8，参照《三命通会》"刑不破根"修订）。</li>
+    <li>同支被多次刑时，折损幅度减半：$\times (1 - (1-0.92) \cdot 0.5) = \times 0.96$（再计距离衰减）。</li>
+    <li>合解刑：被三会化解完全（$\times 1.00$），被三合/六合/半三合化解部分（$\times 0.98$，不计距离衰减）。</li>
+    <li>自刑：同元素内部摩擦，质量守恒（不减力），仅作定性标记。</li>
   </ul>
 </div>
 
-<h3>六害</h3>
-<p>害的折损 $\times 0.9$（双方藏干各 $\times 0.9$），距离衰减。</p>
+<h3>六害与破</h3>
+<p>六害：双方藏干各 $\times \operatorname{dec}(0.9)$。破（子酉、午卯、辰丑、戌未等）：比六害更轻，双方各 $\times \operatorname{dec}(0.93)$。</p>
 
-<h2 id="s46">4.6 &nbsp; 优先级规则</h2>
-<p>当多种关系竞争同对地支时，优先级为：<strong>三会 &gt; 三合 &gt; 六合 &gt; 半三合 &gt; 六冲 &gt; 相刑 &gt; 六害</strong>。高级关系化解低级关系；会合填实消除空亡。</p>
+<h2 id="s46">4.6 &nbsp; 合解冲刑与空亡填实</h2>
+<ul>
+  <li><strong>三会</strong>：参与三会的地支，所受的冲、刑完全化解（$\times 1.00$），不论距离。</li>
+  <li><strong>三合</strong>：所受的冲减弱为 $\max(m, 0.85)$，刑为 $\times 0.98$，不论距离。</li>
+  <li><strong>六合、半三合</strong>：仅当合方距离 $\le$ 冲方（或刑方）距离时才能解冲（解刑），效果同三合；"合远冲近"则合力被阻断，冲照常计算。</li>
+  <li><strong>会合填实</strong>：空亡地支若参与三会、三合、六合或半三合，空亡消除（不再 $\times 0.1$）。</li>
+</ul>
 
 <!-- ═══════════════════════ 第五章 ═══════════════════════ -->
 <h2 class="ch-title" id="ch5">第五章 &nbsp; 日主强弱与用神</h2>
@@ -393,9 +453,9 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <div class="def-block"><span class="label">定义 5.1（命局寒暖总分 H）</span>
   <p>为每个天干、每个地支赋予寒暖权 $\eta$：</p>
   <ul>
-    <li>天干 $\eta_T$（甲乙丙丁戊己庚辛壬癸）：$+3, +1, +6, +4, +5, -4, -1, -3, -5, -6$</li>
-    <li>地支 $\eta_D$（子丑寅卯辰巳午未申酉戌亥）：$-6, -4, +3, +1, -4, +5, +6, +3, -2, -3, +4, -5$</li>
-    <li>月支额外 $\eta_M$（季节主导）：$-8, -5, -1, +3, +6, +10, +12, +8, 0, -2, -4, -6$ <span class="note">(v2.2 修正申月从 +3 到 0，酉月从 -1 到 -2，反映"凉金当令·炎威始退")</span></li>
+    <li>天干 $\eta_T$：甲&nbsp;+3 · 乙&nbsp;+1 · 丙&nbsp;+6 · 丁&nbsp;+4 · 戊&nbsp;+5 · 己&nbsp;−4 · 庚&nbsp;−1 · 辛&nbsp;−3 · 壬&nbsp;−5 · 癸&nbsp;−6</li>
+    <li>地支 $\eta_D$：子&nbsp;−6 · 丑&nbsp;−4 · 寅&nbsp;+3 · 卯&nbsp;+1 · 辰&nbsp;−4 · 巳&nbsp;+5 · 午&nbsp;+6 · 未&nbsp;+3 · 申&nbsp;−2 · 酉&nbsp;−3 · 戌&nbsp;+4 · 亥&nbsp;−5</li>
+    <li>月支额外 $\eta_M$（季节主导）：子&nbsp;−8 · 丑&nbsp;−5 · 寅&nbsp;−1 · 卯&nbsp;+3 · 辰&nbsp;+6 · 巳&nbsp;+10 · 午&nbsp;+12 · 未&nbsp;+8 · 申&nbsp;0 · 酉&nbsp;−2 · 戌&nbsp;−4 · 亥&nbsp;−6 <span class="note">(v2.2 修正申月从 +3 到 0，酉月从 -1 到 -2，反映"凉金当令·炎威始退")</span></li>
   </ul>
   $$H = \sum_i \eta_T(t_i) + \sum_i \varepsilon_i \cdot \eta_D(d_i) + \varepsilon_m \cdot \eta_M(d_m)$$
   <p>其中 $\varepsilon_i, \varepsilon_m$ 为空亡折损（空亡地支 $\eta$ 亦按 $\times 0.1$ 折损）。</p>
@@ -403,10 +463,10 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 
 <h3>日主旺衰系数 $\bar\gamma_0$</h3>
 <div class="def-block"><span class="label">定义 5.2（$\bar\gamma_0$，月令动态权重）</span>
-  <p>$\bar\gamma_0 = \sum_{i=0}^{3} w_i^\gamma \cdot \gamma(t_0, d_i)$，权重 $w^\gamma$：</p>
+  <p>$\bar\gamma_0 = \sum_{i=0}^{3} \omega_i \cdot \gamma(t_0, d_i)$，权重 $\omega$：</p>
   <ul>
-    <li>月令本气未空亡且未被合化：$w^\gamma_m = 0.85$，其余三支平分 $0.05$ 各；</li>
-    <li>月令空亡或参与合化：$w^\gamma_m = 0.55$，其余三支平分 $0.15$ 各。 <span class="note">(v2.2 新增)</span></li>
+    <li>月支未空亡且未参与合化：$\omega_m = 0.85$，其余三支各 $0.05$；</li>
+    <li>月支空亡或参与合化（三会、三合、半三合、六合化成）：$\omega_m = 0.55$，其余三支各 $0.15$。 <span class="note">(v2.2 新增；v2.3 起合化情形实际生效，此前仅空亡触发)</span></li>
   </ul>
 </div>
 
@@ -414,30 +474,29 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <div class="def-block"><span class="label">定义 5.3（$r^*$）</span>
   <p>同党力量 $S_\text{同} = V'_{w_0} \cdot \bar\gamma_0 + V'_{w_\text{印}} \cdot \rho$，异党力量 $S_\text{异} = V'_{w_\text{食伤}} + V'_{w_\text{财}} + V'_{w_\text{官杀}}$：</p>
   $$r^* = \frac{S_\text{同}}{S_\text{同} + S_\text{异}}$$
-  <p>其中 $\rho$ 为印星系数（一般 1.0；燥土脆金情形下 $\rho = 1 - (H-6)/24$，$H > 6$ 时金日主的土印生扶线性衰减）。</p>
+  <p>其中 $\rho$ 为印星系数：一般取 1.0；燥土脆金情形（金日主、土为印、$H > 6$）下 $\rho = \max\big(0,\ 1 - (H-6)/24\big)$，土印的生扶随燥热线性衰减，$H \ge 30$ 时完全失效。由于 $\rho \ge 0$，$r^* \in [0, 1]$。</p>
 </div>
 
 <h3>九级标度</h3>
 <table style="font-size:.88em">
   <tr><th>$r^*$ 范围</th><th>级别</th><th>命理含义</th></tr>
-  <tr><td>$r > 0.85$</td><td>极强</td><td>专旺，顺势泄秀</td></tr>
-  <tr><td>$0.75 < r \leq 0.85$</td><td>很强</td><td>宜官杀克制或食伤泄秀</td></tr>
-  <tr><td>$0.65 < r \leq 0.75$</td><td>强</td><td>宜抑宜泄</td></tr>
-  <tr><td>$0.55 < r \leq 0.65$</td><td>稍强</td><td>略强，取用灵活</td></tr>
-  <tr><td>$0.45 \leq r \leq 0.55$</td><td>中和</td><td>平衡，用神灵活</td></tr>
-  <tr><td>$0.35 \leq r < 0.45$</td><td>稍弱</td><td>略弱，宜扶宜助</td></tr>
-  <tr><td>$0.25 \leq r < 0.35$</td><td>弱</td><td>宜印星生扶或比劫帮扶</td></tr>
-  <tr><td>$0.15 \leq r < 0.25$</td><td>很弱</td><td>急需扶助</td></tr>
-  <tr><td>$r < 0.15$</td><td>极弱</td><td>从格/弃命从势（须无根）</td></tr>
+  <tr><td>$r^* \geq 0.85$</td><td>极强</td><td>专旺，顺势泄秀</td></tr>
+  <tr><td>$0.75 \leq r^* < 0.85$</td><td>很强</td><td>宜官杀克制或食伤泄秀</td></tr>
+  <tr><td>$0.65 \leq r^* < 0.75$</td><td>强</td><td>宜抑宜泄</td></tr>
+  <tr><td>$0.55 \leq r^* < 0.65$</td><td>稍强</td><td>略强，取用灵活</td></tr>
+  <tr><td>$0.45 \leq r^* < 0.55$</td><td>中和</td><td>平衡，用神灵活</td></tr>
+  <tr><td>$0.35 \leq r^* < 0.45$</td><td>稍弱</td><td>略弱，宜扶宜助</td></tr>
+  <tr><td>$0.25 \leq r^* < 0.35$</td><td>弱</td><td>宜印星生扶或比劫帮扶</td></tr>
+  <tr><td>$0.15 \leq r^* < 0.25$</td><td>很弱</td><td>急需扶助</td></tr>
+  <tr><td>$r^* < 0.15$</td><td>极弱</td><td>从格/弃命从势（须无根）</td></tr>
 </table>
 
 <h2 id="s52">5.2 &nbsp; 扶抑用神</h2>
 <div class="def-block"><span class="label">规则 5.1（扶抑法）</span>
   <ul>
-    <li>$r^* < 0.45$（偏弱）：取印星 $w_\text{印}$ 为主用神，比劫 $w_\text{比}$ 为辅；</li>
-    <li>$r^* \in [0.45, 0.55]$（中和）：取食伤/财为主；</li>
-    <li>$r^* \in [0.55, 0.65]$（稍强）：取食伤泄秀或财耗；</li>
-    <li>$r^* > 0.65$（强以上）：取官杀克制或食伤泄秀。</li>
+    <li>$r^* < 0.45$（偏弱）：印星 $w_\text{印}$ 为主（$p = 0.6$），比劫 $w_\text{比}$ 为辅（$p = 0.2$）；忌官杀。</li>
+    <li>$0.45 \le r^* \le 0.55$（中和）：食伤为主（$p = 0.4$），印星为辅（$p = 0.3$）；忌神取命局中占比超过 25% 的最旺非用五行（若有）。</li>
+    <li>$r^* > 0.55$（偏强）：官杀克制为主（$p = 0.4$），食伤 $0.3$、财 $0.1$；忌印星。若官杀在命局中无力（$V'_{w_\text{官杀}} < 0.3$），改以食伤泄秀为主（$p = 0.5$），财 $0.2$（食伤、财各占 10% 以上成"食伤生财"时为 $0.35$），官杀 $0.1$。</li>
   </ul>
 </div>
 
@@ -445,10 +504,10 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <div class="def-block"><span class="label">规则 5.2（调候法）</span>
   <p>依月令季节与 H 值：</p>
   <ul>
-    <li>冬月（亥子丑）生人：取火 $w_\text{火}$ 为调候；$H < -6$ 时急需（$\tau_{\text{boost}} = 0.35$），$H \leq 6$ 急需 ($\tau = 0.20$)，$H > 6$ 轻微 ($\tau = 0.08$)。</li>
-    <li>夏月（巳午未）生人：取水 $w_\text{水}$；参数对称。</li>
-    <li>秋月（申酉戌）偏燥（$H > 10$）：酌用水 ($\tau = 0.12$)；偏寒（$H < -10$）：酌用火。</li>
-    <li>春月（寅卯辰）偏寒（$H < -10$）：酌用火；偏热（$H > 10$）：酌用水。</li>
+    <li>冬月（亥子丑）生人：取火 $w_\text{火}$ 为调候；$H < -6$ 极需（$\tau_{\text{boost}} = 0.35$），$-6 \leq H \leq 6$ 需要（$0.20$），$H > 6$ 轻微（$0.08$）。</li>
+    <li>夏月（巳午未）生人：取水 $w_\text{水}$；参数对称（$H > 6$ 为 $0.35$，$-6 \le H \le 6$ 为 $0.20$，$H < -6$ 为 $0.08$）。</li>
+    <li>秋月（申酉戌）偏燥（$H > 10$）：酌用水（$0.12$）；偏寒（$H < -10$）：酌用火（$0.15$）。</li>
+    <li>春月（寅卯辰）偏寒（$H < -10$）：酌用火（$0.12$）；偏热（$H > 10$）：酌用水（$0.12$）。</li>
   </ul>
   <p class="note">调候增益 $\tau_\text{boost}$ 叠加到候选 $p$ 值上，与扶抑/格局候选共同竞争。</p>
 </div>
@@ -457,7 +516,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 
 <h3>泄秀格局保护</h3>
 <div class="def-block"><span class="label">规则 5.3（泄秀格局）</span>
-  <p>当 $r^* \in [0.15, 0.50)$（身弱但非从格）且食伤 $w_\text{食} = G(w_0)$ 力量占比 $\geq 18\%$ 且食伤透天干时，识别为泄秀格：</p>
+  <p>当 $r^* \in [0.15, 0.50)$（偏弱至中和偏弱，且非从格）且食伤 $w_\text{食} = \Sigma(w_0)$ 力量占比 $\geq 18\%$ 且食伤透天干时，识别为泄秀格：</p>
   <ul>
     <li>首选用神切换为比劫 $w_\text{比}$（助身护秀），而非传统"身弱补印"；</li>
     <li>印星 $p$ 值降为原来的 $0.5$，并加注"印来浊格"；</li>
@@ -467,7 +526,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 
 <h3>印旺夺食</h3>
 <div class="def-block"><span class="label">规则 5.4（印旺夺食保护）</span>
-  <p>$r^* > 0.55$（身强）时，若印星占比 $\geq 22\%$ 且食伤为首选用神，识别为印旺夺食——印克食伤堵塞泄秀。此时财星 $w_\text{财} = K(w_0)$ 上调 $p$ 值（财克印护食伤）。</p>
+  <p>$r^* > 0.55$（身强）时，若印星占比 $\geq 22\%$ 且食伤为首选用神，识别为印旺夺食——印克食伤堵塞泄秀。此时财星 $w_\text{财} = \mathcal{K}(w_0)$ 的 $p$ 值上调 $0.20 + 0.5 \times (\text{印星占比} - 22\%)$（财克印护食伤）。</p>
 </div>
 
 <h2 id="s55">5.5 &nbsp; 相战成象与通关</h2>
@@ -496,7 +555,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
     <li>从儿格（异党以食伤为主）：忌神 $= w_\text{印}$（印夺食）；</li>
     <li>从势格（异党均衡）：忌神 $= w_\text{印}$。</li>
   </ul>
-  <p class="note">假从补充：即便日主<strong>有根</strong>（参数 <code>hasRoot</code> 为真），若同党力量占比 $< 8\%$，视为根虚不足，按无根处理可入假从格（《滴天髓》"假从之象，亦有之"）。</p>
+  <p class="note">假从补充：即便日主<strong>有根</strong>（参数 <code>hasRoot</code> 为真），若 $r^* < 0.10$ 且同党力量占比 $< 8\%$，视为根虚不足，按无根处理可入假从格（《滴天髓》"假从之象，亦有之"）。</p>
 </div>
 
 <h3>专旺格</h3>
@@ -531,7 +590,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
     <li><strong>真神得用</strong>（标签 <code>true</code>）：得月令本气 + 透干</li>
     <li><strong>真神（次气）</strong>（标签 <code>trueMinor</code>）：得月令中余气且透干</li>
     <li><strong>半真半假</strong>（标签 <code>halfTrue</code>）：得月令本气但未透天干</li>
-    <li><strong>结构性假神</strong>（标签 <code>structural</code>）：日主非当令季节（如冬火、夏水、秋木、春金），其用神永远不可能得月令——此为<em>季节结构必然</em>，非盘的缺陷</li>
+    <li><strong>结构性假神</strong>（标签 <code>structural</code>）：日主不当令（如冬火、夏水、秋木），用神为印星或比劫，而月令本气属他气。此时印比在月令中至多以中、余气出现（如亥中甲木、巳中庚金、申中壬水），难以得令——此为<em>季节结构使然</em>，非盘的缺陷</li>
     <li><strong>待补用神</strong>（标签 <code>weak</code>）：透干未得月令之气、或得余气未透干——喜大运补位</li>
     <li><strong>缺陷性假神</strong>（标签 <code>defect</code>）：既不得月令、亦不透干、占比低——格局偏虚</li>
   </ul>
@@ -543,7 +602,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <ul>
   <li><strong>气力俱足</strong>（标签 <code>full</code>）：透天干 且 $V$ 占比 $\geq 12\%$</li>
   <li><strong>气足力中</strong>（标签 <code>medium</code>）：透天干 或 $V$ 占比 $\geq 15\%$</li>
-  <li><strong>气通力不足</strong>（标签 <code>paper</code>）：仅地支藏干、占比 $< 12\%$</li>
+  <li><strong>气通力不足</strong>（标签 <code>paper</code>）：未透天干 且 占比 $< 15\%$（即不满足以上两档）</li>
 </ul>
 <p>评分为拓扑分（链长、断流、用神连通、财官到达）减去质量扣分：气通力不足每节扣 3–4 分（占比 &lt;3% 扣 4，否则扣 3），气足力中每节扣 2 分，扣分上限 20 分。</p>
 
@@ -558,7 +617,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
     <li>十干性情规则修正 $p$ 值；</li>
     <li>真假神分型 $\zeta$ 标注；</li>
     <li>归一化后按 $p$ 值排序，首选用神 $= \arg\max p$（即取 $p$ 值最大的候选），忌神权重固定为 $-1$；</li>
-    <li>评价向量 $\mathbf{w} \in \mathbb{R}^5$：$w_i = p_i$（正候选），$w_{\text{忌神}} = -1$。</li>
+    <li>评价向量 $\mathbf{w} \in \mathbb{R}^5$：$\mathbf{w}_i = p_i$（正候选），$\mathbf{w}_{\text{忌神}} = -1$。</li>
   </ol>
 </div>
 
@@ -625,10 +684,12 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 
 <h2 id="s71">7.1 &nbsp; 大运起法</h2>
 <div class="def-block"><span class="label">定义 7.1（大运排列）</span>
-  <p>方向：阳男阴女顺排（$\epsilon = +1$），阴男阳女逆排（$\epsilon = -1$）。</p>
+  <p>方向：阳男阴女顺排（$\delta = +1$），阴男阳女逆排（$\delta = -1$）。</p>
   <p>起运年龄：从出生到最近节气（顺行取下一节、逆行取上一节）的绝对时间差 $\Delta T$（单位：天），按命理口诀"三天为一岁，一天为四月，一时辰为十天"换算（本系统实现到月份级）：</p>
   $$\text{起运岁} = \lfloor \Delta T / 3 \rfloor, \quad \text{起运月} = \mathrm{round}((\Delta T \bmod 3) \cdot 4)$$
-  <p>大运干支从月柱 $P_m = (t_m, d_m)$ 开始按方向 $\epsilon$ 顺/逆排，每 10 年一步，共 9 步。</p>
+  <p>若起运月四舍五入后等于 12，则进位为起运岁 +1、起运月 0（v2.3 修正）。</p>
+  <p>大运干支从月柱的下一个（顺排）或上一个（逆排）干支开始：第 $k$ 步（$k = 0, \ldots, 8$）为 $n_m + \delta\,(k+1) \bmod 60$，每 10 年一步，共 9 步，覆盖起运后 90 年。</p>
+  <p>第 $k$ 步的交运时刻为出生时刻 $+\ (\Delta T/3 + 10k)$ 个回归年；该步大运自交运时刻所在的公历年起算（流年表、流年评分均按此归属）。<span class="note">v2.3 修正：此前取"出生年 + 起运岁"，忽略起运月数与出生月份，约半数大运的起始年份早了一年。</span></p>
 </div>
 
 <h2 id="s72">7.2 &nbsp; 流年增量</h2>
@@ -647,15 +708,20 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 </div>
 
 <h3>五行旺衰逐元修正</h3>
-<p>$\Delta V$ 按大运地支的动态 $\gamma$ 调整：$\Delta V_w \leftarrow \Delta V_w \cdot \rho_w$，其中比例系数 $\rho = \gamma_\text{动态}/\bar\gamma_0$，限制在 $[0.3, 2.5]$ 区间内（防止极端值）。</p>
+<p>记五行 $w$ 在原局的平均旺衰 $\bar\gamma_w = \tfrac14 \sum_{i=0}^{3} \gamma(2w, d_i)$（以该五行的阳干 $2w$ 为代表）。$\Delta V$ 按大运地支逐元调整：</p>
+$$\Delta V_w \leftarrow \Delta V_w \cdot \theta_w$$
+$$\theta_w = \operatorname{clip}\!\left(\frac{\tfrac12\gamma(2w, d_\text{大运}) + \tfrac12\bar\gamma_w}{\bar\gamma_w},\ 0.3,\ 2.5\right)$$
+<p>即动态旺衰取大运地支与原局各半，比值限制在 $[0.3, 2.5]$ 以防极端值。</p>
 
 <h3>饱和修正</h3>
-<p>对大 $\Delta V_w$（$> 0.5$）施加：$\Delta V_w \leftarrow \Delta V_w \cdot (V + \bar V)/(V + \kappa \Delta V_w + \bar V)$，$\kappa = 0.3$。</p>
+<p>对较大的增量（$\Delta V_w > 0.5$）施加：</p>
+$$\Delta V_w \leftarrow \Delta V_w \cdot \frac{\bar\gamma_w + \bar\Gamma}{\bar\gamma_w + \kappa_\text{饱和} \Delta V_w + \bar\Gamma}$$
+<p>其中 $\kappa_\text{饱和} = 0.3$，$\bar\Gamma = \tfrac15 \sum_{w} \bar\gamma_w$ 为五行平均旺衰的均值。</p>
 
 <h3>流年克大运的非线性调和</h3>
 <div class="def-block"><span class="label">规则 7.1（流年-大运相克抵消）</span>
   <p>若流年天干五行 $w_\text{流}$ 克大运天干五行 $w_\text{运}$（即 $\mathcal{K}(w_\text{流}) = w_\text{运}$）：$\Delta V_{w_\text{运}} \leftarrow \Delta V_{w_\text{运}} \cdot 0.7$（大运能量被压制 30%）；</p>
-  <p>若反过来大运克流年：$\Delta V_{w_\text{流}} \leftarrow \Delta V_{w_\text{流}} \cdot 0.8$（流年本就乘 0.8，扣较轻）。</p>
+  <p>若反过来大运克流年：$\Delta V_{w_\text{流}} \leftarrow \Delta V_{w_\text{流}} \cdot 0.8$（扣减较轻）。</p>
   <p>此规则避免多年连续同向主导带来的累积虚假大凶/大吉。</p>
 </div>
 
@@ -664,11 +730,11 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <div class="def-block"><span class="label">定义 7.3（F 综基础公式）</span>
   $$F_{\text{基础}} = \mathbf{w}^\top \Delta V$$
   <p>加极性反转（$r^*$ 远离 0.5 时大运逆推可能反向）：</p>
-  $$F_{\text{原始}} = F_{\text{基础}} + \mu \cdot \mathrm{sgn}(0.5 - r^*) \cdot (\gamma_{\text{大运}} - \bar\gamma_0) + \tau_{\text{调候奖励}}$$
-  <p>其中 $\mu = 0.8$（v2.1 起为此值），$\gamma_{\text{大运}} = \gamma(t_0, d^{(y)}_\text{大运})$ 即日主在当前大运地支的旺衰系数。</p>
+  $$F_{\text{原始}} = F_{\text{基础}} + \beta \cdot \mathrm{sgn}(0.5 - r^*) \cdot (\gamma_{\text{大运}} - \bar\gamma_0) + \tau_{\text{调候奖励}}$$
+  <p>其中极性反转系数 $\beta = 0.8$（v2.1 起为此值），$\gamma_{\text{大运}} = \gamma(t_0, d^{(y)}_\text{大运})$ 即日主在当前大运地支的旺衰系数。调候奖励：若调候增益 $\tau_\text{boost} > 0.10$ 且该年调候五行增量 $\Delta V_{w_\text{调候}} > 0.5$，则 $\tau_{\text{调候奖励}} = 0.4\,\tau_\text{boost} \cdot \min(\Delta V_{w_\text{调候}},\ 2)$，否则为 0。</p>
 </div>
 
-<h2 id="s74">7.4 &nbsp; 软饱和与置信区间</h2>
+<h2 id="s74">7.4 &nbsp; 软饱和与参数敏感区间</h2>
 
 <h3>软饱和</h3>
 <div class="def-block"><span class="label">定义 7.4（双曲正切软饱和）</span>
@@ -683,18 +749,19 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
   <tr><td>$> 1.1$</td><td>大吉</td></tr>
   <tr><td>$(0.45, 1.1]$</td><td>吉</td></tr>
   <tr><td>$(-0.45, 0.45]$</td><td>平</td></tr>
-  <tr><td>$[-1.1, -0.45]$</td><td>凶</td></tr>
+  <tr><td>$(-1.1, -0.45]$</td><td>凶</td></tr>
   <tr><td>$\leq -1.1$</td><td>大凶</td></tr>
 </table>
 
-<h3>置信区间</h3>
-<div class="def-block"><span class="label">定义 7.5（参数扰动置信区间）</span>
+<h3>参数敏感区间</h3>
+<div class="def-block"><span class="label">定义 7.5（参数敏感区间）</span>
   <p>对两个关键参数做 $3 \times 3$ 网格扰动：</p>
   <ul>
     <li>用神权重缩放 $\sigma_w \in \{0.80, 1.00, 1.20\}$（反映各法分歧带来的不确定性）；</li>
-    <li>极性反转强度 $\mu \in \{0.5, 0.8, 1.1\}$（反映旺衰映射的口径争议）。</li>
+    <li>极性反转强度 $\beta \in \{0.5, 0.8, 1.1\}$（反映旺衰映射的口径争议）。</li>
   </ul>
-  <p>对 9 组采样取中位数为 $F_{\text{饱和}}$，最小值为 $F_{\text{下界}}$、最大值为 $F_{\text{上界}}$。若区间 $[F_{\text{下界}}, F_{\text{上界}}]$ 跨越 0，判定不稳定（在结果里以星号 $*$ 标注）。</p>
+  <p>每组参数各算一次 $s \cdot \tanh(F_\text{原始}/s)$，9 个结果的中位数即系统输出的 $F_{\text{饱和}}$（用于上表判定），最小值为 $F_{\text{下界}}$、最大值为 $F_{\text{上界}}$。若区间 $[F_{\text{下界}}, F_{\text{上界}}]$ 跨越 0，判定不稳定（在结果里以星号 $*$ 标注）。</p>
+  <p class="note">这是参数敏感性分析得到的范围，不是统计意义上的置信区间：它反映"口径不同时结论会摆动多少"，不含概率含义。</p>
 </div>
 
 <!-- ═══════════════════════ 第八章 ═══════════════════════ -->
@@ -709,12 +776,12 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
   <ol>
     <li><strong>时空坐标初始化（$B, \text{四柱}$）：</strong>
       <ul>
-        <li>北京时 → 真太阳时（均时差 + 经度差修正）→ 时支 $d_h$；</li>
-        <li>晚子时检测：派别参数 $\ell$ 决定是否进位（参数 <code>advanceDay</code>）→ 日柱用儒略日号 $\text{JDN}_\text{日}$；</li>
+        <li>北京时 →（夏令时还原）→ 真太阳时（均时差 + 经度差修正）→ 时支 $d_h$ 与跨日数 $s_\text{日}$；</li>
+        <li>晚子时检测：派别参数 $\ell$ 决定是否进位（参数 <code>advanceDay</code>）→ 日柱用 $\text{JDN}_\text{日} = \text{JDN} + s_\text{日} + [\ell = \text{换日}]$；</li>
         <li>年柱：以立春分界确定 $\tilde Y$ → $n_y = (\tilde Y - 4) \bmod 60$；</li>
         <li>月柱：节气定月 → 五虎遁；</li>
         <li>日柱：$n_d = (\text{JDN}_\text{日} + 49) \bmod 60$；</li>
-        <li>时柱：五鼠遁 → $t_h$。</li>
+        <li>时柱：五鼠遁 → $t_h$（"归本日"派的晚子时按次日日干起）。</li>
       </ul>
     </li>
     <li><strong>命局张量化与基础五行计算（$V$）：</strong>
@@ -755,7 +822,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
           <ol type="a">
             <li>计算 $\Delta V$（大运 + 流年，空亡折损）；</li>
             <li>动态 $\gamma$ 修正、饱和修正、流年克大运抵消；</li>
-            <li>计算 $F_{\text{原始}}$ → 参数扰动 9 组采样 → $F_{\text{饱和}}$ + 置信区间 $[F_{\text{下界}}, F_{\text{上界}}]$；</li>
+            <li>计算 $F_{\text{原始}}$ → 参数扰动 9 组采样 → $F_{\text{饱和}}$ + 参数敏感区间 $[F_{\text{下界}}, F_{\text{上界}}]$；</li>
             <li>输出判定（大吉/吉/平/凶/大凶），跨零标 $*$。</li>
           </ol>
         </li>
@@ -813,14 +880,15 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <table style="font-size:.88em">
   <tr><th>符号</th><th>含义</th><th>定义位置</th></tr>
   <tr><td>$V$</td><td>命局原始五行向量 $\in \mathbb{R}^5$</td><td>2.6</td></tr>
-  <tr><td>$V'$</td><td>合冲刑害 + 月令修正后</td><td>8.1[3]</td></tr>
+  <tr><td>$V^*$</td><td>仅月令修正后的五行向量</td><td>3.5</td></tr>
+  <tr><td>$V'$</td><td>合冲刑害 + 月令修正后</td><td>3.5, 4.5</td></tr>
   <tr><td>$\alpha$</td><td>藏干系数（本气 $\in \{0.6, 0.7, 1.0\}$，中气 $0.3$，余气 $0.1$）</td><td>2.3</td></tr>
   <tr><td>$\lambda^T, \lambda^D$</td><td>天干/地支位置权重</td><td>2.4</td></tr>
   <tr><td>$\varepsilon_\text{空}$</td><td>空亡折损 = 0.1</td><td>2.5</td></tr>
   <tr><td>$\mu(d)$</td><td>月令旺衰五档</td><td>3.5</td></tr>
   <tr><td>$\gamma(t, d)$</td><td>十二长生系数</td><td>3.6</td></tr>
   <tr><td>$\bar\gamma_0$</td><td>日主加权平均旺衰</td><td>5.1</td></tr>
-  <tr><td>$w^\gamma_m$</td><td>月令权重 (0.85 / 0.55)</td><td>5.1</td></tr>
+  <tr><td>$\omega_m$</td><td>月令权重 (0.85 / 0.55)</td><td>5.1</td></tr>
   <tr><td>$\eta_T, \eta_D, \eta_M$</td><td>寒暖权</td><td>5.1</td></tr>
   <tr><td>$H$</td><td>寒暖总分</td><td>5.1</td></tr>
   <tr><td>$r^*$</td><td>身强弱指数 $\in [0, 1]$</td><td>5.1</td></tr>
@@ -833,7 +901,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
   <tr><td>$p_w$</td><td>用神候选 $w$ 的权重分</td><td>5.10</td></tr>
   <tr><td>$\mathbf{w} \in \mathbb{R}^5$</td><td>评价向量</td><td>5.10</td></tr>
   <tr><td>$w_\text{忌神}$</td><td>忌神五行（评价向量中权重为 $-1$）</td><td>5.6</td></tr>
-  <tr><td>$\tau_\text{boost}$</td><td>调候增益权重 $\in \{0.08, 0.12, 0.20, 0.35\}$</td><td>5.3</td></tr>
+  <tr><td>$\tau_\text{boost}$</td><td>调候增益权重 $\in \{0.08, 0.12, 0.15, 0.20, 0.35\}$</td><td>5.3</td></tr>
   <tr><td>$\zeta$</td><td>真假神分型标签</td><td>5.8</td></tr>
   <tr><td>$\rho$</td><td>燥土脆金印星衰减系数</td><td>5.1</td></tr>
 </table>
@@ -841,16 +909,17 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <h3>A.4 大运流年</h3>
 <table style="font-size:.88em">
   <tr><th>符号</th><th>含义</th><th>定义位置</th></tr>
-  <tr><td>$\epsilon$</td><td>大运方向 $\pm 1$</td><td>7.1</td></tr>
+  <tr><td>$\delta$</td><td>大运方向 $\pm 1$</td><td>7.1</td></tr>
+  <tr><td>$\bar\gamma_w,\ \theta_w$</td><td>五行原局平均旺衰、大运动态旺衰比</td><td>7.2</td></tr>
   <tr><td>$D^{(k)}$</td><td>第 $k$ 步大运干支</td><td>7.1</td></tr>
   <tr><td>$\Delta V$</td><td>大运+流年的五行增量</td><td>7.2</td></tr>
   <tr><td>$\kappa_\text{空}$</td><td>大运/流年地支落空亡折损 = 0.8</td><td>7.2</td></tr>
   <tr><td>$\kappa_\text{饱和}$</td><td>饱和修正系数 = 0.3</td><td>7.2</td></tr>
-  <tr><td>$\mu$</td><td>极性反转系数 = 0.8</td><td>7.3</td></tr>
+  <tr><td>$\beta$</td><td>极性反转系数 = 0.8</td><td>7.3</td></tr>
   <tr><td>$F_\text{原始}$</td><td>原始综合系数（极性反转 + 调候奖励）</td><td>7.3</td></tr>
   <tr><td>$F_\text{饱和}$</td><td>双曲正切（tanh）软饱和后的综合系数</td><td>7.4</td></tr>
   <tr><td>$s$</td><td>双曲正切饱和半径 = 1.5</td><td>7.4</td></tr>
-  <tr><td>$[F_\text{下界}, F_\text{上界}]$</td><td>9 组参数扰动置信区间</td><td>7.4</td></tr>
+  <tr><td>$[F_\text{下界}, F_\text{上界}]$</td><td>9 组参数扰动的敏感区间</td><td>7.4</td></tr>
   <tr><td>$\sigma_w$</td><td>用神权重缩放扰动 $\in \{0.8, 1.0, 1.2\}$</td><td>7.4</td></tr>
 </table>
 
@@ -867,7 +936,7 @@ $$\gamma(t_0, d_i) \geq 0.7 \;\land\; \exists (t', \alpha) \in \mathrm{cg}(d_i):
 <p>最后，感谢所有在这个时代仍然认真对待中华传统文化的人们——无论是将其视为哲学智慧、历史遗产，还是如本文所尝试的，视为一个值得用现代数学语言重新审视、可验证、可回测的精巧体系。</p>
 
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.2 · 更新于 2026-04-23</div>
+  <div>八字命理计算系统 v2.3 · 更新于 2026-12-03</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》《五行结构论》等经典 · 现代量化建模</div>
   <div style="margin-top:4px">源码：<code>bazi-core.js</code> · UI：<code>destiny.html</code> · 测试：<code>test/</code></div>
 </footer>
