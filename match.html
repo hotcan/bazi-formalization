@@ -106,14 +106,19 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
   canvas{max-width:100%!important;height:auto!important}
 }
 </style>
+<link rel="stylesheet" href="theme.css?v=20261203">
 </head>
 <body>
 
 <!-- Hero -->
+<header class="topnav">
+  <a class="brand" href="./"><span class="seal">命</span><span>八字排盘<span class="full"> · 中华命理学计算系统</span></span></a>
+  <nav><a href="./#start">排盘</a><a href="match.html" class="on">合婚</a><a href="中华命理学的形式化分析.html">论文</a></nav>
+</header>
 <div class="hero">
-  <div class="hero-badge">合婚引擎在线</div>
-  <h1>&#128149; 八字合婚</h1>
-  <p class="subtitle">量子纠缠网络 · 双体对撞分析</p>
+  <svg class="hero-mark" viewBox="-60 -60 120 120" aria-hidden="true"><circle cx="-14" r="30" fill="none" stroke="#2c5d8f" stroke-width="3"/><circle cx="14" r="30" fill="none" stroke="#b8476a" stroke-width="3"/><circle r="55" fill="none" stroke="#c9a96e" stroke-width="1" stroke-dasharray="2 4"/><rect x="-14" y="-14" width="28" height="28" rx="5" fill="#b23a2e" transform="rotate(-6)"/><text x="0" y="1" text-anchor="middle" dominant-baseline="central" fill="#fff6ea" font-size="19" font-weight="700" font-family="Songti SC,STSong,Noto Serif CJK SC,serif" transform="rotate(-6)">合</text></svg>
+  <h1>八字合婚</h1>
+  <p class="subtitle">两造命局 · 五行互补 · 流年同步</p>
 </div>
 
 <!-- Input Section -->
@@ -775,7 +780,7 @@ function renderSynastryResult(chartA, chartB, result){
   var timeDetail = result.details[4];
   if(timeDetail && timeDetail.fA && timeDetail.fA.length > 0){
     html += '<div class="chart-wrap" id="syn-chart-wrap" style="position:relative">';
-    html += '<canvas id="synastry-chart" style="width:100%;max-width:860px"></canvas>';
+    html += '<div class="syn-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><canvas id="synastry-chart" style="width:100%;max-width:860px"></canvas></div>';
     html += '<div class="syn-tooltip" id="syn-tooltip"></div>';
     html += '<div class="chart-legend">';
     html += '<div class="leg-item"><div class="leg-line" style="background:#2980b9"></div>'+nameA+'（男）</div>';
@@ -819,7 +824,8 @@ function drawSynastryChart(hoverIdx){
 
   // Only recalc size on first draw
   if(!_synCS.W){
-    var W = c.parentElement.offsetWidth - 32;
+    // 外层为横向滚动容器（无内边距）：手机上图表最小 400px，可左右滑动查看
+    var W = c.parentElement.offsetWidth - (c.parentElement.classList.contains('syn-scroll') ? 0 : 32);
     if(W < 400) W = 400;
     if(W > 860) W = 860;
     var H = Math.round(W * 0.42);

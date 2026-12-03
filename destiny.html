@@ -200,6 +200,7 @@ tr:hover{background:#eef2ff}
   h1{font-size:18pt}
 }
 </style>
+<link rel="stylesheet" href="theme.css?v=20261203">
 </head>
 <body>
 
@@ -719,8 +720,8 @@ function renderPillars(pillars){
     var dzSS = shiShenName(shiShen(pillars.dayMaster, CANG_GAN[d][0].t));
     html += '<div class="pillar'+cls+'">';
     html += '<div class="ph">'+labels[i]+'</div>';
-    html += '<div class="pt">'+TG[t]+'</div>';
-    html += '<div class="pb">'+DZ[d]+'</div>';
+    html += '<div class="pt" style="color:'+WX_COLOR[tgWx(t)]+'">'+TG[t]+'<small>'+(t%2?'阴':'阳')+WX[tgWx(t)]+'</small></div>';
+    html += '<div class="pb" style="color:'+WX_COLOR[dzWx(d)]+'">'+DZ[d]+'<small>'+WX[dzWx(d)]+'</small></div>';
     html += '<div class="ps">'+ssLabel+'</div>';
     html += '<div class="ps" style="font-size:.72em;color:#999;margin-top:-2px">'+dzSS+'</div>';
     if(pillars.kongWang && pillars.kongWang.indexOf(d)>=0){
@@ -894,7 +895,7 @@ function toggleFlowMonths(year, rowEl){
     if(months[i].F < minF){ minF = months[i].F; minM = i; }
   }
 
-  var detailHtml = '<td colspan="8" style="padding:8px 12px;background:rgba(0,102,255,0.02)">';
+  var detailHtml = '<td colspan="8" style="padding:8px 12px;background:rgba(178,58,46,0.02)">';
   detailHtml += '<div style="font-size:.82em;color:var(--accent2);font-weight:600;margin-bottom:6px">'+year+'年 逐月运势</div>';
 
   var fRange = Math.max(Math.abs(maxF), Math.abs(minF), 0.5);
@@ -1157,8 +1158,8 @@ function runCalculation(){
     advices.push('职业方向近 <strong>'+jobPrimary+'</strong>'+(secondGod?'，辅 '+WX_INDUSTRY[secondGod.w]:'')+'<br><span style="color:var(--sub);font-size:.88em">· 按你日主气质（'+TG[pillars.dayMaster]+'）进一步分叉：<strong>'+jobNuance+'</strong></span>');
     if (enemyName) advices.push('避开 <strong>'+WX_INDUSTRY[usefulGod.enemy]+'</strong>方向的重仓投入，'+enemyName+'旺之年低调为守');
 
-    html += '<div class="card" style="padding:16px 18px;background:linear-gradient(135deg,rgba(46,107,197,0.04),rgba(124,58,237,0.04));border:1.5px solid rgba(46,107,197,0.18)">';
-    html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span style="font-size:1.3em">📌</span><h2 style="margin:0;padding:0;border:0;font-size:1.15em">一页速览</h2><span style="margin-left:auto;font-size:.78em;color:var(--sub)">结论页 · 详解在下方</span></div>';
+    html += '<div class="card" style="padding:18px 20px;background:linear-gradient(180deg,#fffdf8,#fbf5ea);border:1.5px solid var(--line2)">';
+    html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="seal" style="width:26px;height:26px;font-size:15px">览</span><h2 style="margin:0;padding:0;border:0;font-size:1.2em;letter-spacing:.1em">一页速览</h2><span style="margin-left:auto;font-size:.78em;color:var(--sub)">结论页 · 详解在下方</span></div>';
 
     // ── 命盘一句话：日主意象 + 季节 + 结构 + 行动隐喻 ──
     (function renderOneLiner(){
@@ -1203,9 +1204,9 @@ function runCalculation(){
       var huaTagOL = (pillars.dayMasterWxOrig!==undefined && pillars.dayMasterWxOrig!==pillars.dayMasterWx) ? '<span style="font-size:.85em;color:#d94f4f">(合化→'+WX[pillars.dayMasterWx]+')</span>' : '';
       var sentence = '<strong>'+TG[dmTg]+WX[dmWxOrig]+'·'+TG_IMAGE[dmTg]+'</strong>'+huaTagOL+'，'+situationPart+'。'+useMetaphor+'。';
 
-      html += '<div style="padding:12px 14px;margin-bottom:12px;background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(236,72,153,0.06));border-left:3px solid #6366f1;border-radius:6px">';
-      html += '<div style="font-size:.75em;color:#6366f1;font-weight:600;margin-bottom:4px">🪞 命盘一句话</div>';
-      html += '<p style="margin:0;font-size:.95em;line-height:1.65;color:var(--text)">'+sentence+'</p>';
+      html += '<div style="padding:12px 14px;margin-bottom:12px;background:#f7efe0;border-left:3px solid var(--cinnabar);border-radius:6px">';
+      html += '<div style="font-size:.75em;color:var(--cinnabar);font-weight:600;margin-bottom:4px;letter-spacing:.1em">命盘一句话</div>';
+      html += '<p style="margin:0;font-size:1em;line-height:1.75;color:var(--text);font-family:var(--serif)">'+sentence+'</p>';
       html += '</div>';
     })();
 
@@ -1296,13 +1297,13 @@ function runCalculation(){
     var isNextDay = adj.lateZiMode === 'nextDay';
     var urlSame = new URL(window.location.href); urlSame.searchParams.set('lateZi','sameDay');
     var urlNext = new URL(window.location.href); urlNext.searchParams.set('lateZi','nextDay');
-    html += '<div style="margin-top:8px;padding:8px 10px;background:rgba(124,58,237,0.06);border-left:3px solid #7c3aed;border-radius:6px">';
-    html += '<p style="margin:0;color:#7c3aed;font-weight:600">🌙 晚子时派别选择 '+tipHtml('夜子时','','子时跨日(23:00-01:00)的日柱归属有两派：<br>① 晚子时归本日：23:xx 日柱仍用当日，时柱按次日子时起<br>② 子初换日派：23:xx 日柱推进一天，时柱随新日干<br>两派时柱相同、日柱相差一天，日主可能完全不同，结论差异大。')+'</p>';
+    html += '<div style="margin-top:8px;padding:8px 10px;background:rgba(124,58,237,0.06);border-left:3px solid #8b5a2b;border-radius:6px">';
+    html += '<p style="margin:0;color:#8b5a2b;font-weight:600">🌙 晚子时派别选择 '+tipHtml('夜子时','','子时跨日(23:00-01:00)的日柱归属有两派：<br>① 晚子时归本日：23:xx 日柱仍用当日，时柱按次日子时起<br>② 子初换日派：23:xx 日柱推进一天，时柱随新日干<br>两派时柱相同、日柱相差一天，日主可能完全不同，结论差异大。')+'</p>';
     html += '<div style="margin-top:6px;font-size:.88em">';
     html += '<label style="margin-right:14px;cursor:pointer"><input type="radio" name="lateZiMode" value="sameDay" '+(isNextDay?'':'checked')+' onchange="location.href=\''+urlSame.search+'\'" style="vertical-align:middle"> 晚子时归本日<span style="color:var(--sub)">(默认)</span></label>';
     html += '<label style="cursor:pointer"><input type="radio" name="lateZiMode" value="nextDay" '+(isNextDay?'checked':'')+' onchange="location.href=\''+urlNext.search+'\'" style="vertical-align:middle"> 子初换日派<span style="color:var(--sub)">(JDN+1)</span></label>';
     html += '</div>';
-    html += '<p style="margin:6px 0 0;font-size:.82em;color:var(--sub)">当前：<strong style="color:#7c3aed">'+(isNextDay?'子初换日派 · 日柱、时柱均按次日':'晚子时归本日 · 日柱按当日，时柱按次日子时')+'</strong>。切换派别会改变日柱/日主，整盘结论可能翻转。</p>';
+    html += '<p style="margin:6px 0 0;font-size:.82em;color:var(--sub)">当前：<strong style="color:#8b5a2b">'+(isNextDay?'子初换日派 · 日柱、时柱均按次日':'晚子时归本日 · 日柱按当日，时柱按次日子时')+'</strong>。切换派别会改变日柱/日主，整盘结论可能翻转。</p>';
     html += '</div>';
   }
   html += '</div>';
@@ -1312,7 +1313,7 @@ function runCalculation(){
   var jdOffsetNote = [];
   if(adj.dayShift) jdOffsetNote.push('真太阳时'+(adj.dayShift<0?'前一日':'次日'));
   if(adj.advanceDay) jdOffsetNote.push('子初换日');
-  html += '<div class="detail-box"><h4>儒略日号 JDN</h4><p class="big-val">'+pillars.jd+'</p><p>公历 '+Y+'/'+M+'/'+D+(jdOffsetNote.length?' <span style="color:#7c3aed">(日柱按'+jdOffsetNote.join('、')+')</span>':'')+'</p>';
+  html += '<div class="detail-box"><h4>儒略日号 JDN</h4><p class="big-val">'+pillars.jd+'</p><p>公历 '+Y+'/'+M+'/'+D+(jdOffsetNote.length?' <span style="color:#8b5a2b">(日柱按'+jdOffsetNote.join('、')+')</span>':'')+'</p>';
   html += '<p class="formula" style="margin-top:6px">日柱序 n_日 = ('+(jdOffset?('JDN'+(jdOffset>0?'+':'')+jdOffset):'JDN')+' + 49) mod 60 = '+pillars.day.n+'</p></div>';
   html += '<div class="detail-box"><h4>立春年界</h4><p>排盘年份 = <strong>'+pillars.yearForPillar+'</strong></p>';
   html += '<p>干支序 n = ('+pillars.yearForPillar+' − 4) mod 60 = '+pillars.year.n+'</p>';
@@ -1538,16 +1539,16 @@ function runCalculation(){
     var hp = hpArr[hi];
     var hpSS = shiShen(pillars.dayMaster, hp.t);
     var hpMainSS = shiShen(pillars.dayMaster, CANG_GAN[hp.d][0].t);
-    html += '<div style="flex:1;min-width:120px;text-align:center;padding:12px;background:rgba(128,0,255,0.04);border:1px solid rgba(128,0,255,0.15);border-radius:8px">';
-    html += '<div style="font-size:.78em;color:#8b5cf6;margin-bottom:4px">'+hp.label+'</div>';
+    html += '<div style="flex:1;min-width:120px;text-align:center;padding:12px;background:rgba(168,131,74,0.04);border:1px solid rgba(168,131,74,0.15);border-radius:8px">';
+    html += '<div style="font-size:.78em;color:#8b5a2b;margin-bottom:4px">'+hp.label+'</div>';
     html += '<div style="font-size:1.3em;font-weight:700">'+TG[hp.t]+DZ[hp.d]+'</div>';
     html += '<div style="font-size:.82em;color:var(--sub);margin-top:4px">天干: '+shiShenName(hpSS)+' · 地支: '+shiShenName(hpMainSS)+'</div>';
     html += '</div>';
   }
   html += '</div>';
   if(hiddenCombos.length > 0){
-    html += '<div style="padding:8px 12px;background:rgba(128,0,255,0.03);border-left:3px solid #8b5cf6;border-radius:4px;margin-bottom:12px;font-size:.88em">';
-    html += '<strong style="color:#8b5cf6">暗合补完</strong> '+tipHtml('暗合补完','传统命理辅参','胎元/命宫/身宫的地支若能补全原局差一支的三合局或三会局，则"暗中"增强该化气五行。暗三合 +0.30、暗三会 +0.40 是叠加在合冲后底层向量（V合冲）上的，再经月令旺衰系数（旺1.5/相1.2/休1.0/囚0.7/死0.5）筛选，才得到 V\' 上的实际增量。因此化气五行若在当季为死/囚，有效增量会被折扣；若在当季为旺/相，则被放大。')+'<br>';
+    html += '<div style="padding:8px 12px;background:rgba(168,131,74,0.03);border-left:3px solid #8b5a2b;border-radius:4px;margin-bottom:12px;font-size:.88em">';
+    html += '<strong style="color:#8b5a2b">暗合补完</strong> '+tipHtml('暗合补完','传统命理辅参','胎元/命宫/身宫的地支若能补全原局差一支的三合局或三会局，则"暗中"增强该化气五行。暗三合 +0.30、暗三会 +0.40 是叠加在合冲后底层向量（V合冲）上的，再经月令旺衰系数（旺1.5/相1.2/休1.0/囚0.7/死0.5）筛选，才得到 V\' 上的实际增量。因此化气五行若在当季为死/囚，有效增量会被折扣；若在当季为旺/相，则被放大。')+'<br>';
     var ws_note = getSeasonWx(pillars.branches[1]);
     for(var hc=0;hc<hiddenCombos.length;hc++){
       var note = hiddenCombos[hc];
@@ -1581,7 +1582,7 @@ function runCalculation(){
   var GAMMA_WT = [0.05, 0.85, 0.05, 0.05];
   var t0 = pillars.dayMaster;
 
-  html += '<div style="margin:12px 0;padding:10px 14px;background:rgba(0,102,255,0.03);border:1px solid rgba(0,102,255,0.12);border-radius:8px">';
+  html += '<div style="margin:12px 0;padding:10px 14px;background:rgba(178,58,46,0.03);border:1px solid rgba(178,58,46,0.12);border-radius:8px">';
   html += '<div style="font-size:.9em;font-weight:600;color:var(--accent2);margin-bottom:8px">日主旺衰系数 γ̄₀ 计算 '+tipHtml('γ̄₀','《渊海子平》："日干为主，月令提纲，长生禄旺为根基"','γ̄₀ = 日主天干在四柱地支的十二长生状态加权平均。月支为提纲，权重85%；年/日/时支各5%。')+'</div>';
   html += '<table style="font-size:.85em;margin-bottom:6px"><tr><th style="width:52px">柱位</th><th style="width:36px">地支</th><th>十二长生</th><th>γ 值</th><th>权重</th><th>贡献</th></tr>';
   var gammaSum = 0;
@@ -1593,7 +1594,7 @@ function runCalculation(){
     var contrib = gVal * wt;
     gammaSum += contrib;
     var isMonth = gi === 1;
-    var rowBg = isMonth ? 'background:rgba(0,102,255,0.05);' : '';
+    var rowBg = isMonth ? 'background:rgba(168,131,74,0.08);' : '';
     html += '<tr style="'+rowBg+'">';
     html += '<td style="font-weight:600">'+PILLAR_LABELS[gi]+(isMonth?' <span style="font-size:.78em;color:var(--accent2)">提纲</span>':'')+'</td>';
     html += '<td style="font-weight:700">'+DZ[br]+'</td>';
@@ -1632,7 +1633,7 @@ function runCalculation(){
   html += '</div>';
 
   // ── 九级标度参考 ──
-  html += '<div style="margin:10px 0;padding:8px 12px;background:rgba(0,102,255,0.03);border:1px solid rgba(0,102,255,0.12);border-radius:6px">';
+  html += '<div style="margin:10px 0;padding:8px 12px;background:rgba(178,58,46,0.03);border:1px solid rgba(178,58,46,0.12);border-radius:6px">';
   html += '<div style="font-size:.88em;color:var(--accent2);margin-bottom:6px">▸ 九级强弱标度参考（定义 5.5）</div>';
   html += '<table style="font-size:.85em"><tr><th>等级</th><th>r* 范围</th><th>命理含义</th></tr>';
   var scaleRows = [
@@ -1648,7 +1649,7 @@ function runCalculation(){
   ];
   for(var si=0;si<scaleRows.length;si++){
     var isActive = strength.name === scaleRows[si][0];
-    var rowStyle = isActive ? ' style="background:rgba(0,102,255,0.08);font-weight:bold"' : '';
+    var rowStyle = isActive ? ' style="background:rgba(178,58,46,0.08);font-weight:bold"' : '';
     html += '<tr'+rowStyle+'><td>'+scaleRows[si][0]+(isActive?' ◀':'')+'</td><td>'+scaleRows[si][1]+'</td><td>'+scaleRows[si][2]+'</td></tr>';
   }
   html += '</table></div>';
@@ -1656,7 +1657,7 @@ function runCalculation(){
   // ── γ̄ 分解表：每行一个五行，列出四支的十二长生及γ值 ──
   var STAGE_NAMES_gv = ['长生','沐浴','冠带','临官','帝旺','衰','病','死','墓','绝','胎','养'];
   var YANG_STEMS_GV = [0, 2, 4, 6, 8]; // 甲丙戊庚壬
-  html += '<div style="margin:8px 0;padding:10px 14px;background:rgba(0,102,255,0.03);border:1px solid rgba(0,102,255,0.12);border-radius:8px">';
+  html += '<div style="margin:8px 0;padding:10px 14px;background:rgba(178,58,46,0.03);border:1px solid rgba(178,58,46,0.12);border-radius:8px">';
   html += '<table style="font-size:.84em"><tr><th style="width:40px">五行</th>';
   for(var pi=0;pi<4;pi++) html += '<th>'+PILLAR_LABELS[pi]+' '+DZ[pillars.branches[pi]]+'</th>';
   html += '<th style="font-weight:700">γ̄</th></tr>';
@@ -1795,9 +1796,9 @@ function runCalculation(){
   var portrait = PATTERN_PORTRAIT[patternName];
   if (portrait) {
     var branchText = isStrong ? portrait.strong : (isWeak ? portrait.weak : '身强弱中和——' + patternName + '取中庸路径，灵活取用');
-    html += '<div style="margin-top:12px;padding:10px 14px;background:rgba(99,102,241,0.05);border-radius:6px;text-align:left;font-size:.9em;line-height:1.7">';
-    html += '<p style="margin:0 0 6px"><strong style="color:#6366f1">气质画像：</strong>'+portrait.base+'</p>';
-    html += '<p style="margin:0;color:var(--text)"><strong style="color:#6366f1">你这张盘：</strong>'+branchText+'</p>';
+    html += '<div style="margin-top:12px;padding:10px 14px;background:rgba(168,131,74,0.05);border-radius:6px;text-align:left;font-size:.9em;line-height:1.7">';
+    html += '<p style="margin:0 0 6px"><strong style="color:#8b5a2b">气质画像：</strong>'+portrait.base+'</p>';
+    html += '<p style="margin:0;color:var(--text)"><strong style="color:#8b5a2b">你这张盘：</strong>'+branchText+'</p>';
     html += '</div>';
   }
   html += '</div>';
@@ -1879,8 +1880,8 @@ function runCalculation(){
         tensions.push({ icon:'🏔️', title:'华盖 × '+(ssNames['孤辰']?'孤辰':'寡宿'), note:'独立性强、天赋异禀，但易有与世隔离之感；可定期主动建立社交连接，避免完全内缩' });
       }
       if (tensions.length > 0) {
-        html += '<div style="margin-top:12px;padding:10px 12px;background:rgba(99,102,241,0.05);border-left:3px solid #6366f1;border-radius:6px">';
-        html += '<p style="margin:0 0 6px;font-size:.9em;color:#6366f1;font-weight:600">🧠 心理-生活张力解读（叙事层 · 不在 V 向量中）</p>';
+        html += '<div style="margin-top:12px;padding:10px 12px;background:rgba(168,131,74,0.05);border-left:3px solid #8b5a2b;border-radius:6px">';
+        html += '<p style="margin:0 0 6px;font-size:.9em;color:#8b5a2b;font-weight:600">🧠 心理-生活张力解读（叙事层 · 不在 V 向量中）</p>';
         tensions.forEach(function(t){
           html += '<p style="margin:4px 0;font-size:.88em"><span style="margin-right:6px">'+t.icon+'</span><strong>'+t.title+'</strong>：<span style="color:var(--sub)">'+t.note+'</span></p>';
         });
@@ -1901,8 +1902,8 @@ function runCalculation(){
   var hColor = temp.H<-5?'#2e6bc5':(temp.H>5?'#d94f4f':'#2d8a4e');
   html += '<div class="detail-box" style="text-align:center"><h4>命局寒暖总分 H</h4><p class="big-val" style="color:'+hColor+'">'+temp.H+'</p><p>'+temp.level+'</p>';
   if (temp.kwNotes && temp.kwNotes.length > 0) {
-    html += '<div style="margin-top:8px;padding:6px 10px;background:rgba(124,58,237,0.06);border-left:3px solid #7c3aed;border-radius:6px;text-align:left;font-size:.82em;color:var(--sub)">';
-    html += '<strong style="color:#7c3aed">空亡折损（ε=0.1）</strong><br>';
+    html += '<div style="margin-top:8px;padding:6px 10px;background:rgba(124,58,237,0.06);border-left:3px solid #8b5a2b;border-radius:6px;text-align:left;font-size:.82em;color:var(--sub)">';
+    html += '<strong style="color:#8b5a2b">空亡折损（ε=0.1）</strong><br>';
     temp.kwNotes.forEach(function(n){ html += '· '+n+'<br>'; });
     html += '</div>';
   }
