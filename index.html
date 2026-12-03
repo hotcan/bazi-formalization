@@ -2,6 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>
+// 网址末尾缺少 "/"（如 /products/bazi）时，相对路径的 bazi-core.js 会解析到上一级目录导致 404，这里自动补上斜杠
+(function(){var p=location.pathname;if(p.charAt(p.length-1)!=='/'&&!/\.html?$/i.test(p)){location.replace(p+'/'+location.search+location.hash);}})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>中华命理学计算系统</title>
 <style>
@@ -179,7 +183,8 @@ tr:hover{background:#eef2ff}
   .hero h1{font-size:1.8rem}
   .form-row{flex-wrap:wrap}
   .form-row .form-group{min-width:calc(50% - 10px)}
-  .form-group-small{flex:0 0 60px!important;min-width:60px!important}
+  .form-group-small{flex:1 1 0!important;min-width:0!important}
+  .form-group-small input{padding-left:8px;padding-right:8px;text-align:center}
   .input-card{padding:24px 20px 20px;margin:0 8px}
   .pillar-row{gap:6px}
   .pillar{min-width:65px}
