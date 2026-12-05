@@ -1,0 +1,6 @@
+{
+  "name": "bazi-log-api",
+  "version": "1.0.0",
+  "description": "Server-side visit logging for the bazi site (writes to Azure Table via managed identity)",
+  "private": true
+}

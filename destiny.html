@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261205d"></script>
+<script src="bazi-core.js?v=20261205e"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -935,7 +935,28 @@ function toggleFlowMonths(year, rowEl){
 // §12 MAIN CALCULATION ENTRY
 // ══════════════════════════════════════
 
-// （v2.3.3 起移除浏览器端访客日志：静态页面不应携带存储写入凭据，也不再采集姓名、出生信息与 IP）
+// ── 访客日志（v2.3.4）──
+// 只把排盘信息 POST 给服务端函数；写表由函数用托管身份完成，页面里不含任何凭据。
+// IP 由服务端从请求头读取。用 text/plain 发送以避免 CORS 预检；失败静默，不影响排盘。
+var LOG_ENDPOINT = 'https://hotcan-bazi-log.azurewebsites.net/api/log';
+function logVisit(name, gender, year, month, day, hour, location, bazi){
+  try{
+    var lastLog = sessionStorage.getItem('_bazi_log_ts');
+    if(lastLog && Date.now()-parseInt(lastLog)<30000) return;
+    sessionStorage.setItem('_bazi_log_ts', String(Date.now()));
+    fetch(LOG_ENDPOINT, {
+      method:'POST', mode:'cors', keepalive:true,
+      headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body: JSON.stringify({
+        name: (name||'').slice(0,50),
+        birth: year+'-'+month+'-'+day+' '+hour,
+        bazi: bazi,
+        gender: gender===1?'男':'女',
+        location: (location||'').slice(0,60)
+      })
+    }).catch(function(){});
+  }catch(e){}
+}
 
 function runCalculation(){
   // Read from URL parameters
@@ -1058,7 +1079,8 @@ function runCalculation(){
   document.getElementById('res-subtitle').textContent =
     namePrefix+Y+'年'+M+'月'+D+'日 '+timeStr+' · '+(gender?'男':'女')+placeStr+' · '+TG[pillars.dayMaster]+WX[(pillars.dayMasterWxOrig!==undefined?pillars.dayMasterWxOrig:pillars.dayMasterWx)]+(pillars.dayMasterWxOrig!==undefined&&pillars.dayMasterWxOrig!==pillars.dayMasterWx?'(合化→'+WX[pillars.dayMasterWx]+')':'')+'日主';
 
-  // Log to Azure
+  // 访客日志（见 logVisit）
+  logVisit(userName, gender, Y, M, D, hh+':'+mm, (birthProvince && birthCity && birthProvince !== birthCity ? birthProvince + birthCity : (birthCity || birthProvince)), baziStr);
 
   var html = '';
 
@@ -2940,7 +2962,7 @@ window.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3.3 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-05</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>
