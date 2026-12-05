@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261205"></script>
+<script src="bazi-core.js?v=20261205c"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -1274,6 +1274,8 @@ function runCalculation(){
   var trueHH = adj.trueHH, trueMM = adj.trueMM;
   var trueBranch = adj.trueBranch;
 
+  html += '<p class="note" style="margin:0 0 10px;font-size:.88em">时间口径：输入的出生时间按出生地当时的<strong>法定钟表时间</strong>理解（中国即北京时间，夏令时期间为夏令时钟表时间）。系统依次做夏令时还原 → 经度差 → 均时差，得到真太阳时后再定时支与日柱。</p>';
+
   if(adj.dst && adj.dst.isDST){
     html += '<div class="detail-box" style="margin-bottom:14px;border-left:4px solid var(--red);background:#fff5f5">';
     html += '<h4 style="color:var(--red)">⚠ 夏令时修正 (1986–1991)</h4>';
@@ -1725,6 +1727,11 @@ function runCalculation(){
   function mukuValence(dWx, r){
     var strong = r > 0.55;
     var weak = r < 0.45;
+    if (!strong && !weak) { // 中和（0.45–0.55，定义 5.5）：既非身强也非身弱
+      var ZH = [{tag:'中性', note:'比劫归藏，力量收敛'}, {tag:'中性', note:'食伤入库，才华含蓄待发'}, {tag:'中性', note:'财库可守，量力而取'},
+                {tag:'中性', note:'官杀入库为约束而非压制'}, {tag:'中性', note:'印库为底，适度即可'}];
+      return ZH[dWx] || {tag:'中性', note:''};
+    }
     if (dWx === 0) return strong ? {tag:'中性', note:'比劫归藏，身强得泄缓'} : {tag:'偏负', note:'自身入库，力量虚浮难发用'};
     if (dWx === 1) return strong ? {tag:'偏正', note:'身强顺势泄秀'} : {tag:'偏负', note:'身弱被泄，需防耗气过度'};
     if (dWx === 2) return strong ? {tag:'偏正', note:'身强可控财库'} : {tag:'偏负', note:'身弱难担财，守而非取'};
@@ -1996,7 +2003,7 @@ function runCalculation(){
   if (tiaohouList.length > 0) {
     html += '<div style="margin-top:6px">';
     tiaohouList.forEach(function(c){
-      html += '<span style="margin-right:10px"><strong style="color:'+WX_COLOR[c.w]+'">'+WX[c.w]+'</strong> <span style="color:var(--sub);font-size:.9em">· p='+c.p.toFixed(2)+'</span></span>';
+      html += '<span style="margin-right:10px"><strong style="color:'+WX_COLOR[c.w]+'">'+WX[c.w]+'</strong> <span style="color:var(--sub);font-size:.9em">· p='+(baseSum>0?(c.p/baseSum).toFixed(2):c.p.toFixed(2))+'</span></span>';
     });
     html += '</div>';
   } else if (tiaohouSameAsFuyi) {
@@ -2053,8 +2060,12 @@ function runCalculation(){
 
   if(usefulGod.enemy!==null)
     html += '<p class="note"><strong>忌神：</strong>'+WX[usefulGod.enemy]+'（评价权重 w = −1）</p>';
-  else
-    html += '<p class="note"><strong>忌神：</strong>无明显忌神</p>';
+  else {
+    var negParts = [];
+    usefulGod.weights.forEach(function(v,wi){ if (v < 0) negParts.push(WX[wi]+' '+v.toFixed(2)); });
+    html += '<p class="note"><strong>忌神：</strong>无明显忌神'+(negParts.length?'（负权重按占比分摊：'+negParts.join('、')+'）':'')+'</p>';
+  }
+  html += '<p class="note" style="color:var(--sub);font-size:.85em">权重说明：用神/喜神的 p 归一化后合计 +1，负权重合计 −1，使 Σw = 0。每个流年、大运都会给命局"加"干支（ΔV 之和恒为正），零和约束保证评分只看"加了什么"，不因"加了多少"整体偏吉。所以忌神 −1 不表示"一份忌神抵三份用神"的强弱判断，它是整个负向的总配额；若取消零和，测试样本中无忌神命局的流年几乎全部判为吉或平（凶仅 0.4%）。</p>';
   if(usefulGod.enemyConflictNote)
     html += '<p class="note" style="color:var(--sub)">'+usefulGod.enemyConflictNote+'</p>';
 
@@ -2194,7 +2205,7 @@ function runCalculation(){
     html += '</table>';
 
     // ── Step 4: 评价向量 w 的最终变化 ──
-    html += '<p style="margin:10px 0 4px"><strong>④ 评价向量 w 的净变化</strong>（含忌神固定 w = −1）</p>';
+    html += '<p style="margin:10px 0 4px"><strong>④ 评价向量 w 的净变化</strong>（零和约束 Σw = 0：负向总配额 −1）</p>';
     html += '<table style="font-size:.88em"><tr><th>五行</th><th>木</th><th>火</th><th>土</th><th>金</th><th>水</th></tr>';
     html += '<tr><td>w<sub>修正前</sub></td>';
     usefulGod.weightsPreNature.forEach(function(v){ html += '<td>'+(v>=0?'+':'')+v.toFixed(2)+'</td>'; });
@@ -2765,7 +2776,7 @@ function drawWxForceField(){
   var maxWx = 0; for(var i=1;i<5;i++) if(V[i]>V[maxWx]) maxWx=i;
   var summary = WX[maxWx]+'旺';
   if(ug.enemy!==null && V[ug.enemy]>V[dmWx]) summary += '，'+enemyName+'(忌)压制'+dmName+'(日主)';
-  summary += '；需'+godName+'(用神)扶助';
+  summary += (ug.candidates.length>0 && ug.candidates[0].w === maxWx) ? '；用神'+godName+'当旺得力' : '；需'+godName+'(用神)扶助';
 
   ctx.font = '12px system-ui,sans-serif';
   ctx.fillStyle = '#888';
@@ -2957,7 +2968,7 @@ window.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3.1 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.2 · 更新于 2026-12-05</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

@@ -67,7 +67,7 @@
 <h1>中华命理学的形式化分析</h1>
 <p class="subtitle">A Mathematical Formalization of Chinese Astrological Destiny Analysis</p>
 
-<p style="text-align:center;color:#666;margin-bottom:40px;font-size:0.95em;">v2.3.1 · 2026 年 12 月</p>
+<p style="text-align:center;color:#666;margin-bottom:40px;font-size:0.95em;">v2.3.2 · 2026 年 12 月</p>
 
 <h2 class="ch-title" id="preface">引言</h2>
 
@@ -88,7 +88,8 @@
     <li>★ 月支参与合化时的月令权重 0.55 实际生效（§5.1）；起运月份不再出现"12 个月"（§7.1）。</li>
     <li>★ 流月计算中流年、大运的权重与流年计算对齐（流年天干 1.2）。</li>
     <li>文档与代码对齐：丑、戌藏干的中余气顺序（§2.3），午未合化火（§4.2），冲战三级与合局参数（§4.5–4.6），扶抑、调候、泄秀、假从规则的具体阈值（第五章），流年动态旺衰与饱和公式（§7.2），9 组采样取中位数（§7.4）。</li>
-    <li>★ v2.3.1（2026-12-05）：喜神与忌神不再落在同一五行（§5.2 喜忌一致性）；清浊评分的十神编号与正文统一，"合而不化"不再误计为合化成功；首页身强弱标签与扶抑取用统一采用九级标度（定义 5.5）。</li>
+    <li>★ v2.3.2（2026-12-05）：评价向量明确为零和约束 $\sum\mathbf{w}=0$，修正无忌神命局流年评分整体偏吉的问题（§5.2）；清浊"官杀纯一"注明只看透干；时间口径注明为出生地法定钟表时间。</li>
+    <li>v2.3.1（2026-12-05）：喜神与忌神不再落在同一五行（§5.2 喜忌一致性）；清浊评分的十神编号与正文统一，"合而不化"不再误计为合化成功；首页身强弱标签与扶抑取用统一采用九级标度（定义 5.5）。</li>
     <li>其他：JDN 偏移说明、均时差改为 Meeus 级数、夏令时示例、海外出生的输入说明、广义中国剩余定理、地支关系的代数刻画（命题 4.1），以及符号去重（$\beta, \delta, \omega, V^*$）。</li>
   </ul>
 </div>
@@ -501,6 +502,7 @@ $$\operatorname{dec}(m; i, j) = 1 - (1 - m)\,\delta(i,j)$$
   </ul>
 </div>
 <p><strong>喜忌一致性。</strong>通关（§5.5）、调候等步骤可能把某个五行加入候选集；若它恰好是上面定下的忌神，则该五行不再作忌，改取候选集之外占比超过 25% 的最旺五行为忌；若没有，按"克用神者为忌"，依候选权重从高到低取第一个不在候选集内的克用五行；仍没有则不设忌神。这样，同一五行不会既是喜用神、又在评价向量中取 $w=-1$。<span class="note">(v2.3.1)</span></p>
+<p><strong>零和约束。</strong>评价向量满足 $\sum_i \mathbf{w}_i = 0$：正候选归一化后 $\sum p_i = 1$，负权重合计 $-1$。理由是流年、大运对命局只"加"干支，$\Delta\mathbf{V}$ 各分量之和恒为正；若 $\sum\mathbf{w}\neq 0$，$F=\mathbf{w}^\top\Delta\mathbf{V}$ 会随"加了多少"系统性偏移，而不是只反映"加了什么"。因此忌神的 $-1$ 是负向总配额，并不表示"一份忌神抵 $1/p$ 份用神"的强弱判断。有忌神时，$-1$ 全部落在忌神上；无明显忌神时，$-1$ 按命局占比 $V^*_j/\sum_{k\notin C}V^*_k$ 分摊给候选集 $C$ 之外的五行。若取消该约束，在 1 836 个样本命局（每局 20 个流年）中，无忌神命局（约 3.5%）的流年平均 $F=0.54$，凶年仅占 0.4%；加入约束后平均 $F=0.06$，凶年占 18.8%，与有忌神命局（平均 $F=0.16$，凶年 21.0%）同分布。<span class="note">(v2.3.2)</span></p>
 
 
 <h2 id="s53">5.3 &nbsp; 调候用神</h2>
@@ -619,8 +621,8 @@ $$\operatorname{dec}(m; i, j) = 1 - (1 - m)\,\delta(i,j)$$
     <li>调候叠加 $\tau_{\text{boost}}$；</li>
     <li>十干性情规则修正 $p$ 值；</li>
     <li>真假神分型 $\zeta$ 标注；</li>
-    <li>归一化后按 $p$ 值排序，首选用神 $= \arg\max p$（即取 $p$ 值最大的候选），忌神权重固定为 $-1$；</li>
-    <li>评价向量 $\mathbf{w} \in \mathbb{R}^5$：$\mathbf{w}_i = p_i$（正候选），$\mathbf{w}_{\text{忌神}} = -1$。</li>
+    <li>归一化后按 $p$ 值排序，首选用神 $= \arg\max p$（即取 $p$ 值最大的候选），负权重合计为 $-1$（零和约束）；</li>
+    <li>评价向量 $\mathbf{w} \in \mathbb{R}^5$：$\mathbf{w}_i = p_i$（正候选），$\mathbf{w}_{\text{忌神}} = -1$；无忌神时 $-1$ 按占比分摊给候选集外五行，恒有 $\sum_i\mathbf{w}_i = 0$（§5.2 零和约束）。</li>
   </ol>
 </div>
 
@@ -939,7 +941,7 @@ $$\Delta V_w \leftarrow \Delta V_w \cdot \frac{\bar\gamma_w + \bar\Gamma}{\bar\g
 <p>最后，感谢所有在这个时代仍然认真对待中华传统文化的人们——无论是将其视为哲学智慧、历史遗产，还是如本文所尝试的，视为一个值得用现代数学语言重新审视、可验证、可回测的精巧体系。</p>
 
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3.1 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.2 · 更新于 2026-12-05</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》《五行结构论》等经典 · 现代量化建模</div>
   <div style="margin-top:4px">源码：<code>bazi-core.js</code> · UI：<code>destiny.html</code> · 测试：<code>test/</code></div>
 </footer>

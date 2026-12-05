@@ -2116,6 +2116,22 @@ function determinePattern(pillars, t0) {
   return { ss: mainSS, name: shiShenName(mainSS) + '格', stem: mainStem };
 }
 
+// 评价向量零和约束 Σw = 0：候选（用神/喜神）归一化后正权重总和为 1，负权重总和必须为 −1。
+// 理由：每个流年/大运都给命局"加"干支，ΔV 各分量之和恒为正；若 Σw ≠ 0，F = wᵀΔV 会随
+// "加了多少"而非"加了什么"系统性偏移。有忌神时 −1 全部落在忌神上；无明显忌神时，
+// −1 按命局占比分摊给候选集之外的五行（全部五行都被取用时，减去均值）。
+function applyNegativeMass(weights, result, Vstar) {
+  if (result.enemy !== null && result.enemy !== undefined) { weights[result.enemy] = -1; return; }
+  var outs = [], tot = 0;
+  for (var w = 0; w < 5; w++) if (!(weights[w] > 0)) { outs.push(w); tot += Math.max(0, Vstar[w]); }
+  if (outs.length === 0) {
+    var mean = 0; for (var w = 0; w < 5; w++) mean += weights[w]; mean /= 5;
+    for (var w = 0; w < 5; w++) weights[w] -= mean;
+    return;
+  }
+  outs.forEach(function (w) { weights[w] = tot > 0 ? -Math.max(0, Vstar[w]) / tot : -1 / outs.length; });
+}
+
 function resolveEnemyConflict(result, Vstar) {
   if (result.enemy === null || result.enemy === undefined) return;
   var inCand = function (w) { return result.candidates.some(function (c) { return c.w === w && c.p > 0; }); };
@@ -2590,7 +2606,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
     var preTotal = 0;
     result.candidatesPreNature.forEach(function (c) { preTotal += c.p; });
     if (preTotal > 0) result.candidatesPreNature.forEach(function (c) { preWeights[c.w] += c.p / preTotal; });
-    if (result.enemy !== null) preWeights[result.enemy] = -1;
+    applyNegativeMass(preWeights, result, Vstar);
     result.weightsPreNature = preWeights;
   })();
 
@@ -2945,7 +2961,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
       } else if (structural && !touGan) {
         c.isTrue = false;
         c.zhenJiaKind = 'structural';
-        c.zhenJiaNote = '结构性假神——' + WX[c.w] + '既不得月令也未透干，但属季节必然（日主非当令），大运流年来补即可';
+        c.zhenJiaNote = '结构性假神——' + WX[c.w] + '既不得月令也' + (c.w === w0 ? '（除日干本身外）' : '') + '未透干，但属季节必然（日主非当令），大运流年来补即可';
       } else if (touGan && !deQi) {
         c.isTrue = false;
         c.zhenJiaKind = 'weak';
@@ -2992,7 +3008,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   // Build evaluation vector w
   resolveEnemyConflict(result, Vstar); // 性情修正后再检查一次
   result.candidates.forEach(function (c) { result.weights[c.w] += c.p; });
-  if (result.enemy !== null) result.weights[result.enemy] = -1;
+  applyNegativeMass(result.weights, result, Vstar);
 
   return result;
 }
@@ -3062,7 +3078,13 @@ function calcClarity(pillars, Vstar, usefulGod, strength, dzEffects) {
   } else if (guanCount > 0 || shaCount > 0) {
     // 官杀纯一 → +5分
     score += 5;
-    notes.push({ type: '清', desc: '官杀纯一（' + (guanCount > 0 ? '纯正官' : '纯七杀') + '），格局清晰', src: '《子平真诠》', delta: +5 });
+    // 本项只看天干（藏干不计）；若地支藏有另一类，在文案中注明，避免"纯"被误读为全局无杂
+    var otherSS = guanCount > 0 ? 6 : 7, hidOther = [];
+    for (var bi = 0; bi < 4; bi++) {
+      CANG_GAN[branches[bi]].forEach(function (h) { if (shiShen(stems[2], h.t) === otherSS) hidOther.push(DZ[branches[bi]] + '藏' + TG[h.t]); });
+    }
+    var pureLbl = '透干' + (guanCount > 0 ? '仅见正官' : '仅见七杀');
+    notes.push({ type: '清', desc: '官杀纯一（' + pureLbl + (hidOther.length ? '；地支' + hidOther.join('、') + '为' + SHI_SHEN[otherSS] + '，藏而未透，不计混杂' : '') + '），格局清晰', src: '《子平真诠》', delta: +5 });
   }
 
   // ── 2. 食伤混杂检测 ──
@@ -3258,7 +3280,7 @@ function calcEnYuan(pillars, usefulGod, strength) {
     if (wxRel === 4) { // 印星生我 → 恩
       enYuan = '恩';
       if (isZhengStar) {
-        detail = ssName + '紧贴生身——母慈子孝，得长辈/贵人关爱';
+        detail = ssName + (dist === 1 ? '紧贴生身' : '隔柱生身') + '——母慈子孝，得长辈/贵人关爱';
         if (strength.r > 0.55) detail = ssName + '生身太旺——恩过成害，印旺夺食，思想保守';
       } else {
         detail = ssName + '暗中生身——偏门助力，得异路贵人';
@@ -4114,9 +4136,21 @@ function analyzeDaYunSignals(pillars, daYun, usefulGod, strength, Vfinal, clarit
     for (var ck = 0; ck < cg.length; ck++) dyDelta[tgWx(cg[ck].t)] += cg[ck].w;
 
     // ── P0-1: 假神大运救应 ──
+    // 大运对评价向量的净作用（与流年 F综 同一权重 w）：用来避免"用神得运"但同运忌神更重时仍报利好
+    var dyNet = 0;
+    if (usefulGod.weights) for (var nw = 0; nw < 5; nw++) dyNet += usefulGod.weights[nw] * dyDelta[nw];
+    var enemyBoost = (enemyWx !== null && enemyWx !== undefined) ? dyDelta[enemyWx] : 0;
     if (isFalseGodRegime && ugWx >= 0) {
       var ugBoost = dyDelta[ugWx];
-      if (ugBoost >= 0.8) {
+      if (ugBoost >= 0.8 && (dyNet <= 0 || enemyBoost >= 0.8)) {
+        signals.push({
+          periodIdx: pi, period: p, type: 'jia_shen_mixed',
+          level: 'warn',
+          title: '用神得运·忌神同来',
+          desc: '大运' + p.name + '带来用神' + WX[ugWx] + '+' + ugBoost.toFixed(1) + '，但同时带来忌神' + WX[enemyWx] + '+' + enemyBoost.toFixed(1) +
+            '，按评价向量的净作用为' + (dyNet >= 0 ? '+' : '') + dyNet.toFixed(2) + '：吉凶互见，以流年为准，不宜笼统视为好运。'
+        });
+      } else if (ugBoost >= 0.8) {
         var boostPct = Math.round(ugBoost / Math.max(ugBaseV, 0.1) * 100);
         signals.push({
           periodIdx: pi, period: p, type: 'jia_shen_jiu_ying',
@@ -4144,7 +4178,8 @@ function analyzeDaYunSignals(pillars, daYun, usefulGod, strength, Vfinal, clarit
       var totalV = 0; for (var vw = 0; vw < 5; vw++) totalV += Vfinal[vw];
       var guanShaPct = totalV > 0 ? Vfinal[guanShaWx] / totalV : 0;
       var guanShaIsEnemy = (enemyWx === guanShaWx);
-      if (guanShaPct > 0.25 || guanShaIsEnemy) {
+      // 官杀为忌但本身无力（占比 <10%）时，"财生杀"构不成压力，不报
+      if (guanShaPct > 0.25 || (guanShaIsEnemy && guanShaPct >= 0.10)) {
         signals.push({
           periodIdx: pi, period: p, type: 'cai_sheng_guan_sha',
           level: 'warn',
