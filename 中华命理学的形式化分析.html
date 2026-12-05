@@ -67,7 +67,7 @@
 <h1>中华命理学的形式化分析</h1>
 <p class="subtitle">A Mathematical Formalization of Chinese Astrological Destiny Analysis</p>
 
-<p style="text-align:center;color:#666;margin-bottom:40px;font-size:0.95em;">v2.3 · 2026 年 12 月</p>
+<p style="text-align:center;color:#666;margin-bottom:40px;font-size:0.95em;">v2.3.1 · 2026 年 12 月</p>
 
 <h2 class="ch-title" id="preface">引言</h2>
 
@@ -88,6 +88,7 @@
     <li>★ 月支参与合化时的月令权重 0.55 实际生效（§5.1）；起运月份不再出现"12 个月"（§7.1）。</li>
     <li>★ 流月计算中流年、大运的权重与流年计算对齐（流年天干 1.2）。</li>
     <li>文档与代码对齐：丑、戌藏干的中余气顺序（§2.3），午未合化火（§4.2），冲战三级与合局参数（§4.5–4.6），扶抑、调候、泄秀、假从规则的具体阈值（第五章），流年动态旺衰与饱和公式（§7.2），9 组采样取中位数（§7.4）。</li>
+    <li>★ v2.3.1（2026-12-05）：喜神与忌神不再落在同一五行（§5.2 喜忌一致性）；清浊评分的十神编号与正文统一，"合而不化"不再误计为合化成功；首页身强弱标签与扶抑取用统一采用九级标度（定义 5.5）。</li>
     <li>其他：JDN 偏移说明、均时差改为 Meeus 级数、夏令时示例、海外出生的输入说明、广义中国剩余定理、地支关系的代数刻画（命题 4.1），以及符号去重（$\beta, \delta, \omega, V^*$）。</li>
   </ul>
 </div>
@@ -499,6 +500,8 @@ $$\operatorname{dec}(m; i, j) = 1 - (1 - m)\,\delta(i,j)$$
     <li>$r^* > 0.55$（偏强）：官杀克制为主（$p = 0.4$），食伤 $0.3$、财 $0.1$；忌印星。若官杀在命局中无力（$V'_{w_\text{官杀}} < 0.3$），改以食伤泄秀为主（$p = 0.5$），财 $0.2$（食伤、财各占 10% 以上成"食伤生财"时为 $0.35$），官杀 $0.1$。</li>
   </ul>
 </div>
+<p><strong>喜忌一致性。</strong>通关（§5.5）、调候等步骤可能把某个五行加入候选集；若它恰好是上面定下的忌神，则该五行不再作忌，改取候选集之外占比超过 25% 的最旺五行为忌；若没有，按"克用神者为忌"，依候选权重从高到低取第一个不在候选集内的克用五行；仍没有则不设忌神。这样，同一五行不会既是喜用神、又在评价向量中取 $w=-1$。<span class="note">(v2.3.1)</span></p>
+
 
 <h2 id="s53">5.3 &nbsp; 调候用神</h2>
 <div class="def-block"><span class="label">规则 5.2（调候法）</span>
@@ -936,7 +939,7 @@ $$\Delta V_w \leftarrow \Delta V_w \cdot \frac{\bar\gamma_w + \bar\Gamma}{\bar\g
 <p>最后，感谢所有在这个时代仍然认真对待中华传统文化的人们——无论是将其视为哲学智慧、历史遗产，还是如本文所尝试的，视为一个值得用现代数学语言重新审视、可验证、可回测的精巧体系。</p>
 
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3 · 更新于 2026-12-03</div>
+  <div>八字命理计算系统 v2.3.1 · 更新于 2026-12-05</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》《五行结构论》等经典 · 现代量化建模</div>
   <div style="margin-top:4px">源码：<code>bazi-core.js</code> · UI：<code>destiny.html</code> · 测试：<code>test/</code></div>
 </footer>

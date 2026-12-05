@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261203"></script>
+<script src="bazi-core.js?v=20261205"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -1102,8 +1102,9 @@ function runCalculation(){
   (function renderSummary(){
     var dmWx = pillars.dayMasterWx;
     var r = strength.r;
-    var strengthLabel = (r<0.15 && !strength.hasRoot)?'极弱·从格倾向':(r<0.15)?'极弱·有根不从':r<0.35?'身弱':r<0.55?'偏弱':r<=0.65?'中和':r<=0.85?'身强':'极强·专旺';
-    var strengthColor = r<0.35?'#d94f4f':r<0.55?'#d97706':r<=0.65?'#10b981':r<=0.85?'#2563eb':'#7c3aed';
+    // 与九级标度（定义 5.5，STRENGTH_SCALE）同一口径
+    var strengthLabel = (r<0.15 && !strength.hasRoot)?'极弱·从格倾向':(r<0.15)?'极弱·有根不从':r>0.85?'极强·专旺':strengthName(r);
+    var strengthColor = r<0.35?'#d94f4f':r<0.45?'#d97706':r<=0.55?'#10b981':r<=0.85?'#2563eb':'#7c3aed';
     var useGod = usefulGod.candidates[0];
     var useGodName = WX[useGod.w];
     var secondGod = usefulGod.candidates.length>1 ? usefulGod.candidates[1] : null;
@@ -1119,7 +1120,17 @@ function runCalculation(){
     }
     var age = nowYear - Y;
     var curDYText = curDY ? TG[curDY.t]+DZ[curDY.d]+'('+curDY.god+') · '+curDY.yr0+'-'+curDY.yr1 : '未起运';
-    var curDYFavorable = curDY && usefulGod.weights ? (usefulGod.weights[tgWx(curDY.t)] > 0) : null;
+    // 当前大运基调：取这步大运内逐年综合系数 F 的均值，与下方流年表同一口径
+    // （旧逻辑只看大运天干五行的权重，会出现"助力运"而流年几乎全凶的矛盾）
+    var curDYFavorable = null;
+    if (curDY) {
+      var _sum = 0, _n = 0;
+      for (var _y = curDY.yr0; _y <= curDY.yr1; _y++) {
+        var _f = calcYearFortune(_y, pillars, daYun, strength, usefulGod, gammaVec);
+        if (_f && isFinite(_f.F)) { _sum += _f.F; _n++; }
+      }
+      if (_n) { var _avg = _sum / _n; curDYFavorable = _avg > 0.15 ? true : (_avg < -0.15 ? false : null); }
+    }
     var curDYTone = curDYFavorable === true ? {text:'助力运', color:'#10b981'} : curDYFavorable === false ? {text:'压力运', color:'#d94f4f'} : {text:'中性运', color:'#64748b'};
 
     // 方法学分歧检测
@@ -1432,7 +1443,9 @@ function runCalculation(){
     tgCombos.forEach(function(c){_pc[c.i]=(_pc[c.i]||0)+1;_pc[c.j]=(_pc[c.j]||0)+1;});
     html += '<p class="note"><strong>天干五合：</strong>'+tgCombos.map(function(c){
       var isZH = (_pc[c.i]>1||_pc[c.j]>1);
-      return TG[c.t1]+TG[c.t2]+'合化'+WX[c.chi]+(isZH?' <span style="color:var(--red)">(争合失败)</span>':'');
+      if (isZH) return TG[c.t1]+TG[c.t2]+'合化'+WX[c.chi]+' <span style="color:var(--red)">(争合失败)</span>';
+      var ok = getSeasonWx(pillars.branches[1]) === c.chi; // 与 applyDzEffects 同一判据：化气须得月令
+      return TG[c.t1]+TG[c.t2]+(ok?'合化'+WX[c.chi]+'（成功）':'合而不化（月令非'+WX[c.chi]+'，互绊）');
     }).join('；')+'</p>';
   } else {
     html += '<p class="note">天干五合：无</p>';
@@ -1871,7 +1884,7 @@ function runCalculation(){
       }
       // 桃花/日支 坐七杀或伤官：感情外部压力
       var dayShiShen = shiShen(pillars.dayMaster, CANG_GAN[pillars.branches[2]][0].t);
-      if (ssNames['桃花'] && (dayShiShen === 6 || dayShiShen === 7 || dayShiShen === 5)) {
+      if (ssNames['桃花'] && (dayShiShen === 6 || dayShiShen === 7 || dayShiShen === 3)) {
         var stkName = dayShiShen===6?'七杀':dayShiShen===7?'正官':'伤官';
         tensions.push({ icon:'💔', title:'桃花 × '+stkName+'坐日支', note:'情感关系容易承受外部压力或内在冲突——并非"缘薄"，而是"缘中有磨"，更需要开放沟通与调节情绪' });
       }
@@ -1948,7 +1961,7 @@ function runCalculation(){
 
   // 身强弱文字
   var rVal = strength.r;
-  var strLabel = rVal<0.15?'极弱':rVal<0.25?'很弱':rVal<0.35?'偏弱':rVal<0.45?'弱':rVal<0.55?'中和':rVal<0.65?'偏强':rVal<0.75?'强':rVal<0.85?'很强':'极强';
+  var strLabel = strengthName(rVal); // 九级标度（定义 5.5）
   // 寒暖文字
   var hVal = temp.H;
   var hLabel = hVal<-20?'极寒':hVal<-10?'寒':hVal<-5?'偏寒':hVal<5?'中和':hVal<10?'偏暖':hVal<20?'暖':'极热';
@@ -2040,6 +2053,10 @@ function runCalculation(){
 
   if(usefulGod.enemy!==null)
     html += '<p class="note"><strong>忌神：</strong>'+WX[usefulGod.enemy]+'（评价权重 w = −1）</p>';
+  else
+    html += '<p class="note"><strong>忌神：</strong>无明显忌神</p>';
+  if(usefulGod.enemyConflictNote)
+    html += '<p class="note" style="color:var(--sub)">'+usefulGod.enemyConflictNote+'</p>';
 
   if(usefulGod.natureNotes && usefulGod.natureNotes.length > 0){
     html += '<h3>5c. 十干性情修正 '+tipHtml('十干性情','《滴天髓》《穷通宝鉴》逐干论述每一天干的独特喜忌','每一天干有其"性情"——甲为大树、乙为花草、丙为太阳……对特定干支的喜忌超越五行生克的一般规律，需专项修正。')+'</h3>';
@@ -2222,10 +2239,12 @@ function runCalculation(){
     // 扶抑法
     var r = strength.r;
     var fuRec, fuDesc;
-    if (r < 0.35){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' 身弱 → 印生扶为主、比劫帮扶为辅'; }
-    else if (r < 0.55){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' 偏弱 → 印比兼取'; }
-    else if (r <= 0.65){ fuRec = [wShiShangL, wCaiL]; fuDesc = 'r*='+r.toFixed(2)+' 中和 → 食伤/财为主'; }
-    else if (r <= 0.85){ fuRec = [wGuanShaL, wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' 身强 → 官杀克制 / 食伤泄秀'; }
+    // 阈值与 selectUsefulGod / 九级标度一致：<0.45 弱，0.45–0.55 中和，>0.55 强
+    var rName = strengthName(r);
+    if (r < 0.35){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 印生扶为主、比劫帮扶为辅'; }
+    else if (r < 0.45){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 印比兼取'; }
+    else if (r <= 0.55){ fuRec = [wShiShangL, wYinL]; fuDesc = 'r*='+r.toFixed(2)+' 中和 → 食伤为主、印为辅'; }
+    else if (r <= 0.85){ fuRec = [wGuanShaL, wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 官杀克制 / 食伤泄秀'; }
     else { fuRec = [wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' 极强 → 顺势泄秀'; }
     methods.push({label:'扶抑法', recs:fuRec, desc:fuDesc, color:'#2e6bc5'});
 
@@ -2309,6 +2328,9 @@ function runCalculation(){
     else if(enemyW===(dmW+3)%5) relName='官杀';
     else if(enemyW===wxFanSheng(dmW)) relName='印星';
     html += '<p style="font-size:1em;color:var(--red);margin-top:4px">忌神：'+WX[enemyW]+'（'+relName+'）</p>';
+  }
+  if(usefulGod.enemyConflictNote){
+    html += '<p style="font-size:.85em;color:var(--sub);margin-top:2px">'+usefulGod.enemyConflictNote+'</p>';
   }
   if(usefulGod.tiaohouNote){
     var thWxName = usefulGod.candidates.filter(function(c){return c.name&&c.name.indexOf('调候')>=0;}).map(function(c){return WX[c.w];}).join('');
@@ -2935,7 +2957,7 @@ window.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3 · 更新于 2026-12-03</div>
+  <div>八字命理计算系统 v2.3.1 · 更新于 2026-12-05</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

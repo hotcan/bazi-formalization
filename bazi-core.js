@@ -2116,6 +2116,30 @@ function determinePattern(pillars, t0) {
   return { ss: mainSS, name: shiShenName(mainSS) + '格', stem: mainStem };
 }
 
+function resolveEnemyConflict(result, Vstar) {
+  if (result.enemy === null || result.enemy === undefined) return;
+  var inCand = function (w) { return result.candidates.some(function (c) { return c.w === w && c.p > 0; }); };
+  if (!inCand(result.enemy)) return;
+  var old = result.enemy, total = 0, bestW = -1, bestV = 0;
+  for (var w = 0; w < 5; w++) total += Vstar[w];
+  for (var w = 0; w < 5; w++) {
+    if (inCand(w)) continue;
+    if (Vstar[w] > bestV) { bestV = Vstar[w]; bestW = w; }
+  }
+  result.enemy = (bestW >= 0 && total > 0 && bestV / total > 0.25) ? bestW : null;
+  var how = '';
+  if (result.enemy === null) {
+    // 没有过旺的五行：按"克用神者为忌"，依候选权重从高到低，取第一个不在候选集内的克用五行
+    var byP = result.candidates.slice().sort(function (a, b) { return b.p - a.p; });
+    for (var k = 0; k < byP.length; k++) {
+      var ke = (byP[k].w + 3) % 5; // 克 w 的五行
+      if (!inCand(ke)) { result.enemy = ke; how = '（克用神' + WX[byP[k].w] + '者为忌）'; break; }
+    }
+  }
+  result.enemyConflictNote = WX[old] + '已被取用（' + result.candidates.filter(function (c) { return c.w === old; }).map(function (c) { return c.name; }).join('、') +
+    '），不再作忌神；' + (result.enemy !== null ? '改以' + WX[result.enemy] + '为忌' + how : '无明显忌神');
+}
+
 function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   var result = { primary: null, secondary: null, enemy: null, weights: [0, 0, 0, 0, 0], candidates: [], specialPattern: null };
 
@@ -2550,6 +2574,14 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   // 超越五行生克的一般规律，需要专项修正。
   // stems参数：四柱天干数组 [年干,月干,日干,时干]
 
+  // ══════════════════════════════════════
+  // 用神 / 忌神冲突消解
+  // ══════════════════════════════════════
+  // 通关、调候等步骤会把某个五行加进候选集；若它恰好是前面定下的忌神（例：中和局忌比劫土，
+  // 又因火金交战取土通关），文字会"喜土"而评价向量却给土 -1。规则：被取用的五行不再作忌，
+  // 改取候选集之外、占比超过 25% 的最旺五行为忌，没有则无明显忌神。
+  resolveEnemyConflict(result, Vstar);
+
   // ★ 快照：性情修正前的候选集，供 UI 展示修正过程
   result.candidatesPreNature = result.candidates.map(function (c) { return { w: c.w, p: c.p, name: c.name }; });
   // 同步计算修正前的归一化权重向量（仅供 UI 展示用）
@@ -2958,6 +2990,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   // ══════════════════════════════════════
 
   // Build evaluation vector w
+  resolveEnemyConflict(result, Vstar); // 性情修正后再检查一次
   result.candidates.forEach(function (c) { result.weights[c.w] += c.p; });
   if (result.enemy !== null) result.weights[result.enemy] = -1;
 
@@ -3015,13 +3048,13 @@ function calcClarity(pillars, Vstar, usefulGod, strength, dzEffects) {
 
   // ── 1. 官杀混杂检测 ──
   // 《滴天髓》："官杀混杂不清，须制须化。"
-  // 正官(偶数差)和七杀(奇数差)同时出现在天干 → 官杀混杂 → -15分
+  // 正官与七杀同时出现在天干 → 官杀混杂 → -15分（编码见 SHI_SHEN：6=七杀, 7=正官）
   var guanCount = 0, shaCount = 0;
   for (var i = 0; i < 4; i++) {
     if (i === 2) continue; // 日主跳过
     var ss = shiShen(stems[2], stems[i]);
-    if (ss === 6) guanCount++; // 正官
-    if (ss === 7) shaCount++;  // 七杀
+    if (ss === 7) guanCount++; // 正官
+    if (ss === 6) shaCount++;  // 七杀
   }
   if (guanCount > 0 && shaCount > 0) {
     score -= 15;
@@ -3038,8 +3071,8 @@ function calcClarity(pillars, Vstar, usefulGod, strength, dzEffects) {
   for (var i = 0; i < 4; i++) {
     if (i === 2) continue;
     var ss = shiShen(stems[2], stems[i]);
-    if (ss === 4) shiCount++;  // 食神
-    if (ss === 5) shangCount++; // 伤官
+    if (ss === 2) shiCount++;  // 食神
+    if (ss === 3) shangCount++; // 伤官
   }
   if (shiCount > 0 && shangCount > 0) {
     score -= 10;
@@ -3090,19 +3123,19 @@ function calcClarity(pillars, Vstar, usefulGod, strength, dzEffects) {
   if (dayCG && dayCG.length > 0) {
     var benQi = dayCG[0].t;
     var ssBenQi = shiShen(stems[2], benQi);
-    // 比肩/劫财=有根, 正官/正财/正印=有情
-    if (ssBenQi === 0 || ssBenQi === 1 || ssBenQi === 6 || ssBenQi === 8 || ssBenQi === 2) {
+    // 比肩/劫财=有根, 正官/正财/正印=有情（7=正官, 5=正财, 9=正印）
+    if (ssBenQi === 0 || ssBenQi === 1 || ssBenQi === 7 || ssBenQi === 5 || ssBenQi === 9) {
       score += 8;
       notes.push({ type: '清', desc: '日坐' + shiShenName(ssBenQi) + '，干支有情配合', src: '《滴天髓》："天覆地载，万物司命"', delta: +8 });
     }
     // 日坐七杀无制 → -5
-    if (ssBenQi === 7) {
+    if (ssBenQi === 6) {
       // 检查是否有食伤制杀
       var hasZhi = false;
       for (var i = 0; i < 4; i++) {
         if (i === 2) continue;
         var ssI = shiShen(stems[2], stems[i]);
-        if (ssI === 4 || ssI === 5) hasZhi = true; // 食伤制杀
+        if (ssI === 2 || ssI === 3) hasZhi = true; // 食伤制杀
       }
       if (!hasZhi) {
         score -= 5;
@@ -3116,7 +3149,8 @@ function calcClarity(pillars, Vstar, usefulGod, strength, dzEffects) {
     var heCheng = 0, zhengHe = 0;
     dzEffects.modNotes.forEach(function (n) {
       if (typeof n === 'string') {
-        if (n.indexOf('成功') >= 0) heCheng++;
+        // 只计真正化成的合局；'（不成功'、'（不化' 不能算（'不成功' 字面上也含 '成功'）
+        if (n.indexOf('（成功') >= 0 || n.indexOf('（化成') >= 0) heCheng++;
         if (n.indexOf('争合') >= 0 || n.indexOf('妒合') >= 0) zhengHe++;
       }
     });
@@ -3995,6 +4029,15 @@ function calcFullChart(Y, M, D, h, lon, hh, mm, gender, lateZiMode) {
   var eff = applyDzEffects(mc.V, pillars.branches, rels, pillars.stems, pillars.kongWang);
   pillars.dayMasterWxOrig = pillars.dayMasterWx;
   if (eff.stemTransform[2]) pillars.dayMasterWx = eff.stemTransform[2].targetWx;
+  // 暗合补完（与 destiny.html Step 3c 同一流程，保证合婚与排盘的同一命盘结果一致）
+  var hp = calcHiddenPillars(pillars);
+  var hc = detectHiddenCombos(pillars.branches, hp);
+  var boosted = false;
+  for (var hw = 0; hw < 5; hw++) if (hc.vDelta[hw] > 0.001) { eff.V[hw] += hc.vDelta[hw]; boosted = true; }
+  if (boosted) {
+    var wsH = getSeasonWx(pillars.branches[1]);
+    for (var hw = 0; hw < 5; hw++) eff.Vmc[hw] = Math.max(0, eff.V[hw] * WANG_SHUAI_MUL[(hw - wsH + 5) % 5]);
+  }
   var temp = calcTemperature(pillars);
   var str = calcDayMasterStrength(eff.Vmc, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang, !!(eff.branchTransform && eff.branchTransform[1]));
   var gammaVec = calcGammaVector(pillars.branches);
@@ -4004,7 +4047,6 @@ function calcFullChart(Y, M, D, h, lon, hh, mm, gender, lateZiMode) {
   var sourceFlow = calcSourceFlow(pillars, eff.Vmc, ug);
   var enYuan = calcEnYuan(pillars, ug, str);
   var daYun = calcDaYun(pillars, gender, Y);
-  var hp = calcHiddenPillars(pillars);
   var lifeEvents = (typeof generateLifeEvents === 'function') ? generateLifeEvents(pillars, eff, str, gender, hp) : [];
   var shenSha = (typeof calcShenSha === 'function') ? calcShenSha(pillars) : [];
   return {
