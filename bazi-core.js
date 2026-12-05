@@ -43,6 +43,15 @@ var PROVINCE_CITY = {
   "台湾": [["台北", 121.5], ["高雄", 120.3], ["台中", 120.7], ["台南", 120.2], ["新竹", 120.9], ["基隆", 121.7], ["嘉义", 120.4], ["花莲", 121.6], ["台东", 121.1]]
 };
 
+// 公历日期合法性（含闰年）：2 月 31 日之类不存在的日期不应被儒略日"顺延"成另一天
+function isValidSolarDate(y, m, d) {
+  if (!(y === Math.floor(y) && m === Math.floor(m) && d === Math.floor(d))) return false;
+  if (m < 1 || m > 12 || d < 1) return false;
+  var leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  var dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  return d <= dim;
+}
+
 function hourMinToBranch(hh, mm) {
   // 23:00-00:59 → 子(0), 01:00-02:59 → 丑(1), ...
   var h = hh;
@@ -3369,7 +3378,7 @@ function calcEnYuan(pillars, usefulGod, strength) {
 
   // ── 天干之间相邻关系（非日主视角）──
   // 年干-月干，月干(skip日干)-时干 也有相互影响
-  var pairwise = [[0, 1, '年干→月干'], [1, 3, '月干→时干']];
+  var pairwise = [[0, 1, '年干与月干'], [1, 3, '月干与时干（隔日干）']];
   pairwise.forEach(function (pair) {
     var t1 = stems[pair[0]], t2 = stems[pair[1]];
     var w1 = tgWx(t1), w2 = tgWx(t2);
@@ -3583,7 +3592,8 @@ function calcSourceFlow(pillars, Vstar, usefulGod) {
   var ugConnectNote = '';
   if (primaryW >= 0) {
     if (ugInChain) {
-      ugConnectNote = '用神' + WX[primaryW] + '在源流链上——财气通达，用神有力';
+      var catName = ['比劫', '食伤', '财星', '官杀', '印星'][(primaryW - w0 + 5) % 5];
+      ugConnectNote = '用神' + WX[primaryW] + '（' + catName + '）在源流链上——气路通达，用神有力';
     } else {
       ugConnectNote = '用神' + WX[primaryW] + '不在源流链上——用神孤立，需大运接通';
     }
@@ -3739,7 +3749,8 @@ function calcDaYun(pillars, gender, birthYear) {
     var ss = shiShen(pillars.dayMaster, t);
     periods.push({
       n: n, t: t, d: d, ss: ss,
-      age0: age0, age1: age1, yr0: yr0, yr1: yr0 + 9, transitJD: transitJD,
+      age0: age0, age1: age1, ageExact0: Math.round((startYearsExact + (i - 1) * 10) * 10) / 10,
+      yr0: yr0, yr1: yr0 + 9, transitJD: transitJD,
       name: TG[t] + DZ[d], god: shiShenName(ss)
     });
   }

@@ -214,7 +214,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
 </section>
 
 <!-- Shared Core Engine -->
-<script src="bazi-core.js?v=20261205c"></script>
+<script src="bazi-core.js?v=20261205d"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -367,7 +367,8 @@ function calcSynastry(chartA, chartB){
   else if(HE_PAIRS[yA]===yB){ palaceScore+=5; palaceNotes.push('年支 '+DZ[yA]+DZ[yB]+' 六合（家庭背景融洽）+5'); }
   for(var gi=0;gi<SAN_HE_GROUPS.length;gi++){
     var grp=SAN_HE_GROUPS[gi];
-    if(grp.indexOf(yA)>=0 && grp.indexOf(yB)>=0){ palaceScore+=4; palaceNotes.push('年支 '+DZ[yA]+DZ[yB]+' 三合（志趣相投）+4'); break; }
+    // 必须是同组中两个不同的地支（同属相不算三合）
+    if(yA!==yB && grp.indexOf(yA)>=0 && grp.indexOf(yB)>=0){ palaceScore+=4; palaceNotes.push('年支 '+DZ[yA]+DZ[yB]+' 三合（志趣相投）+4'); break; }
   }
 
   // 2d. ★ 跨网络碰撞扫描（4×4 全矩阵）
@@ -690,10 +691,14 @@ function calcSynastry(chartA, chartB){
 // 渲染合婚结果
 // ══════════════════════════════════════
 
+function escHtml(t){ return String(t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
 function renderSynastryResult(chartA, chartB, result){
   var pA = chartA.pillars, pB = chartB.pillars;
-  var nameA = document.getElementById('syn-name-m').value || '男方';
-  var nameB = document.getElementById('syn-name-f').value || '女方';
+  // 姓名会拼进 innerHTML，先转义（canvas fillText 不解析 HTML，用转义前的原文）
+  var rawNameA = (document.getElementById('syn-name-m').value || '男方').slice(0,50);
+  var rawNameB = (document.getElementById('syn-name-f').value || '女方').slice(0,50);
+  var nameA = escHtml(rawNameA), nameB = escHtml(rawNameB);
   var baziA = TG[pA.stems[0]]+DZ[pA.branches[0]]+' '+TG[pA.stems[1]]+DZ[pA.branches[1]]+' '+TG[pA.stems[2]]+DZ[pA.branches[2]]+' '+TG[pA.stems[3]]+DZ[pA.branches[3]];
   var baziB = TG[pB.stems[0]]+DZ[pB.branches[0]]+' '+TG[pB.stems[1]]+DZ[pB.branches[1]]+' '+TG[pB.stems[2]]+DZ[pB.branches[2]]+' '+TG[pB.stems[3]]+DZ[pB.branches[3]];
 
@@ -799,7 +804,7 @@ function renderSynastryResult(chartA, chartB, result){
       transitionPoints:timeDetail.transitionPoints||[],
       startYear:timeDetail.startYear,
       fYears:timeDetail.fYears,
-      nameA:nameA, nameB:nameB,
+      nameA:rawNameA, nameB:rawNameB,
       pearson:timeDetail.pearson,
       birthYearA:chartA.birthYear, birthYearB:chartB.birthYear,
       daYunA:chartA.daYun, daYunB:chartB.daYun
@@ -1101,8 +1106,8 @@ function showSynTooltip(e, idx, canvasRect){
 
   var html = '<div class="tt-year">'+yr+'年 · 流年'+flowGZ+'</div>';
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-bottom:4px">';
-  html += '<div style="color:#888;font-size:.9em">♂ '+d.nameA+'（'+ageA+'岁）</div>';
-  html += '<div style="color:#888;font-size:.9em">♀ '+d.nameB+'（'+ageB+'岁）</div>';
+  html += '<div style="color:#888;font-size:.9em">♂ '+escHtml(d.nameA)+'（'+ageA+'岁）</div>';
+  html += '<div style="color:#888;font-size:.9em">♀ '+escHtml(d.nameB)+'（'+ageB+'岁）</div>';
   if(dyA||dyB){
     html += '<div style="font-size:.85em;color:#2980b9">大运：'+dyA+'</div>';
     html += '<div style="font-size:.85em;color:#e84393">大运：'+dyB+'</div>';
@@ -1175,6 +1180,7 @@ function runSynastry(){
   var hf = hourMinToBranch(hhf, mmf);
 
   if(!Ym||!Mm||!Dm||!Yf||!Mf||!Df){ alert('请填写完整的出生信息'); return; }
+  if(!isValidSolarDate(Ym,Mm,Dm)||!isValidSolarDate(Yf,Mf,Df)){ alert('出生日期不存在，请检查输入（例如 2 月没有 30、31 日）'); return; }
 
   var chartA = calcFullChart(Ym,Mm,Dm,hm,lonm,hhm,mmm,1);
   var chartB = calcFullChart(Yf,Mf,Df,hf,lonf,hhf,mmf,0);
@@ -1197,7 +1203,7 @@ function runSynastry(){
 }
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3.2 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.3 · 更新于 2026-12-05</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

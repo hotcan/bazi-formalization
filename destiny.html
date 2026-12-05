@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261205c"></script>
+<script src="bazi-core.js?v=20261205d"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -791,7 +791,7 @@ function renderDaYunTimeline(daYun, pillars){
     var td = transitDates[idx];
     var transitStr = td ? td.transitDate : '';
     html += '<div class="luck-item">'+
-      '<div class="li-age">'+p.age0+'–'+p.age1+'岁<br>'+p.yr0+'–'+p.yr1+'</div>'+
+      '<div class="li-age">'+(p.ageExact0!==undefined ? p.ageExact0.toFixed(1)+'–'+(p.ageExact0+10).toFixed(1) : p.age0+'–'+p.age1)+'岁<br>'+p.yr0+'–'+p.yr1+'</div>'+
       '<div class="li-gz" style="color:'+col+'">'+p.name+'</div>'+
       '<div class="li-god" style="background:'+col+'22;color:'+col+'">'+p.god+'</div>'+
       '</div>';
@@ -935,43 +935,7 @@ function toggleFlowMonths(year, rowEl){
 // §12 MAIN CALCULATION ENTRY
 // ══════════════════════════════════════
 
-// ── Azure Table Storage logging ──
-var _visitorIP = '';
-try{ fetch('https://api.ipify.org?format=json').then(function(r){return r.json();}).then(function(d){_visitorIP=d.ip||'';}).catch(function(){}); }catch(e){}
-
-function logVisit(name, gender, year, month, day, hour, location, bazi){
-  try{
-    var lastLog = sessionStorage.getItem('_bazi_log_ts');
-    if(lastLog && Date.now()-parseInt(lastLog)<30000) return;
-    sessionStorage.setItem('_bazi_log_ts', String(Date.now()));
-    var now = new Date();
-    var ts = now.getTime();
-    var rid = Math.random().toString(36).substring(2,10);
-    var sas = 'st=2026-04-01T00%3A00%3A00Z&se=2027-12-31T00%3A00%3A00Z&sp=a&spr=https%2Chttp&sv=2019-02-02&ss=t&srt=o&sig=zRe/kN8rhU861eDrgYN0eqPCOkixJemW2G4xsY6ExzY%3D';
-    var url = 'https://hotcanweb.table.core.windows.net/BaziLogs?'+sas;
-    fetch(url, {
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        'Accept':'application/json;odata=nometadata',
-        'x-ms-version':'2020-12-06',
-        'Prefer':'return-no-content'
-      },
-      body: JSON.stringify({
-        PartitionKey: now.toISOString().slice(0,10),
-        RowKey: ts+'_'+rid,
-        Name: (name||'').slice(0,50),
-        Birth: year+'-'+month+'-'+day+' '+hour,
-        Bazi: bazi,
-        Gender: gender===1?'男':'女',
-        Location: location||'',
-        IP: _visitorIP,
-        Source: window.location.hostname,
-        UA: navigator.userAgent.slice(0,200)
-      })
-    }).catch(function(){});
-  }catch(e){}
-}
+// （v2.3.3 起移除浏览器端访客日志：静态页面不应携带存储写入凭据，也不再采集姓名、出生信息与 IP）
 
 function runCalculation(){
   // Read from URL parameters
@@ -991,8 +955,8 @@ function runCalculation(){
   // 夜子时派别: sameDay(默认·晚子时归本日) / nextDay(子初换日派)
   var lateZiMode = params.get('lateZi') === 'nextDay' ? 'nextDay' : 'sameDay';
 
-  if(!Y||!M||!D||isNaN(hh)){
-    document.getElementById('res-steps').innerHTML = '<div class="card" style="text-align:center;padding:40px"><h2>参数缺失</h2><p>请从首页输入出生信息后开始排盘。</p><a href="index.html" class="btn" style="display:inline-block;margin-top:16px;text-decoration:none">前往首页</a></div>';
+  if(!Y||!M||!D||isNaN(hh)||!isValidSolarDate(Y,M,D)||hh<0||hh>23||mm<0||mm>59){
+    document.getElementById('res-steps').innerHTML = '<div class="card" style="text-align:center;padding:40px"><h2>参数缺失或日期无效</h2><p>请从首页输入有效的出生信息后开始排盘。</p><a href="index.html" class="btn" style="display:inline-block;margin-top:16px;text-decoration:none">前往首页</a></div>';
     return;
   }
 
@@ -1083,7 +1047,8 @@ function runCalculation(){
   var daYunSignals = analyzeDaYunSignals(pillars, daYun, usefulGod, strength, Vfinal, clarity);
 
   // ═══ RENDER ALL RESULTS ═══
-  var timeStr = (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+' ('+DZ[hour]+'时)';
+  var usedHour = pillars.branches[3];
+  var timeStr = (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+(usedHour === hour ? ' ('+DZ[hour]+'时)' : ' (真太阳时'+DZ[usedHour]+'时)');
   var baziStr = TG[pillars.stems[0]]+DZ[pillars.branches[0]]+' '+TG[pillars.stems[1]]+DZ[pillars.branches[1]]+' '+TG[pillars.stems[2]]+DZ[pillars.branches[2]]+' '+TG[pillars.stems[3]]+DZ[pillars.branches[3]];
   var namePrefix = userName ? userName+' · ' : '';
   var placeStr = '';
@@ -1094,7 +1059,6 @@ function runCalculation(){
     namePrefix+Y+'年'+M+'月'+D+'日 '+timeStr+' · '+(gender?'男':'女')+placeStr+' · '+TG[pillars.dayMaster]+WX[(pillars.dayMasterWxOrig!==undefined?pillars.dayMasterWxOrig:pillars.dayMasterWx)]+(pillars.dayMasterWxOrig!==undefined&&pillars.dayMasterWxOrig!==pillars.dayMasterWx?'(合化→'+WX[pillars.dayMasterWx]+')':'')+'日主';
 
   // Log to Azure
-  logVisit(userName, gender, Y, M, D, hh+':'+mm, '', baziStr);
 
   var html = '';
 
@@ -1167,7 +1131,15 @@ function runCalculation(){
     var jobPrimary = WX_INDUSTRY[useGod.w];
     var jobNuance = DM_INDUSTRY[pillars.dayMaster];
     advices.push('职业方向近 <strong>'+jobPrimary+'</strong>'+(secondGod?'，辅 '+WX_INDUSTRY[secondGod.w]:'')+'<br><span style="color:var(--sub);font-size:.88em">· 按你日主气质（'+TG[pillars.dayMaster]+'）进一步分叉：<strong>'+jobNuance+'</strong></span>');
-    if (enemyName) advices.push('避开 <strong>'+WX_INDUSTRY[usefulGod.enemy]+'</strong>方向的重仓投入，'+enemyName+'旺之年低调为守');
+    if (enemyName) {
+      // 忌神行业按五行属性给出；若与格局画像推荐的才能方向重名（如食神格"教育型"），注明二者口径不同
+      var PATTERN_TALENT_WORDS = {'食神格':['教育','文化','文艺','内容'],'伤官格':['教育','文化','文艺','媒体'],'正印格':['教育','文化'],'偏印格':['教育','文化'],'正官格':[],'七杀格':[]};
+      var enemyInd = WX_INDUSTRY[usefulGod.enemy];
+      var talent = PATTERN_TALENT_WORDS[pattern && pattern.name] || [];
+      var overlap = enemyInd.split('/').filter(function(x){ return talent.indexOf(x) >= 0; });
+      advices.push('避开 <strong>'+enemyInd+'</strong>方向的重仓投入，'+enemyName+'旺之年低调为守'+
+        (overlap.length ? '<br><span style="color:var(--sub);font-size:.88em">· 「'+overlap.join('/')+'」也出现在 4c '+pattern.name+'画像中：那里指才能类型，这里指行业的五行属性。可以发挥这方面才能，但不宜重资产押注于该行业本身。</span>' : ''));
+    }
 
     html += '<div class="card" style="padding:18px 20px;background:linear-gradient(180deg,#fffdf8,#fbf5ea);border:1.5px solid var(--line2)">';
     html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span class="seal" style="width:26px;height:26px;font-size:15px">览</span><h2 style="margin:0;padding:0;border:0;font-size:1.2em;letter-spacing:.1em">一页速览</h2><span style="margin-left:auto;font-size:.78em;color:var(--sub)">结论页 · 详解在下方</span></div>';
@@ -1686,7 +1658,7 @@ function runCalculation(){
       var gv = gammaVal(tw, br, false);
       rowSum += gv;
       var stgColor = gv >= 1.0 ? 'var(--red)' : (gv >= 0.7 ? 'var(--green)' : (gv <= 0.1 ? 'var(--sub)' : ''));
-      html += '<td><span style="'+(stgColor?'color:'+stgColor+';':'')+'">'+STAGE_NAMES_gv[stg]+'</span> <span style="font-size:.85em;opacity:.7">'+gv.toFixed(1)+'</span></td>';
+      html += '<td><span style="'+(stgColor?'color:'+stgColor+';':'')+'">'+STAGE_NAMES_gv[stg]+'</span> <span style="font-size:.85em;opacity:.7">'+gv.toFixed(2)+'</span></td>';
     }
     var avg = rowSum / 4;
     html += '<td style="font-weight:700">'+avg.toFixed(3)+'</td></tr>';
@@ -2968,7 +2940,7 @@ window.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3.2 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.3 · 更新于 2026-12-05</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

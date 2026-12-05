@@ -380,7 +380,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261205c"></script>
+<script src="bazi-core.js?v=20261205d"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -534,6 +534,7 @@ function runCalculation(){
     mm = parseInt(document.getElementById('inp-mm').value) || 0;
     lon = parseFloat(document.getElementById('inp-lon').value) || 120;
     if(!Y||!M||!D||isNaN(hh)){ alert('请填写完整的公历出生信息'); return; }
+    if(!isValidSolarDate(Y,M,D)){ alert('公历日期不存在（'+Y+'年'+M+'月'+D+'日），请检查输入'); return; }
 
   } else if(currentTab === 'lunar'){
     // ── 农历模式：先转公历 ──
@@ -616,7 +617,7 @@ window.addEventListener('DOMContentLoaded', function(){
 
 </script>
 <footer class="lp-foot">
-  <div>八字命理计算系统 v2.3.2 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.3 · 更新于 2026-12-05</div>
   <div>基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模 · <a href="中华命理学的形式化分析.html">中华命理学的形式化分析</a></div>
   <div class="disc">命理推演属传统文化研究与娱乐参考，不构成投资、就业、医疗或任何重大决策建议。</div>
 </footer>
