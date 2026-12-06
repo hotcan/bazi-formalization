@@ -514,7 +514,7 @@ function calcSynastry(chartA, chartB){
   var fMonB=pB.branches[1], mDayA=pA.branches[2];
   if(CHONG_PAIRS[fMonB]===mDayA){ topoScore-=6; topoNotes.push('女月支'+DZ[fMonB]+'冲男日支'+DZ[mDayA]+'（岳婿冲突）-6'); warnings.push({level:'warn',text:'[岳婿预警] 女方父母宫('+DZ[fMonB]+')与男方夫妻宫('+DZ[mDayA]+')六冲，翁婿关系需维护'}); }
   else if(HE_PAIRS[fMonB]===mDayA){ topoScore+=4; topoNotes.push('女月支'+DZ[fMonB]+'合男日支'+DZ[mDayA]+'（岳婿融洽）+4'); }
-  else if(isXing(fMonB, mDayA)){ topoScore-=3; topoNotes.push('女月支'+DZ[fMonB]+'刑男日支'+DZ[mDayA]+'（岳婿刑伤）-3'); }
+  else if(isXing(fMonB, mDayA)){ topoScore-=3; topoNotes.push('女月支'+DZ[fMonB]+'刑男日支'+DZ[mDayA]+'（岳婿刑伤）-3'); warnings.push({level:'warn',text:'[岳婿预警] 女方父母宫与男方夫妻宫相刑，沟通需格外谨慎'}); }
 
   // 4c. 子女宫：双方时柱对撞
   var hA=pA.branches[3], hB=pB.branches[3], htA=pA.stems[3], htB=pB.stems[3];
@@ -670,11 +670,11 @@ function calcSynastry(chartA, chartB){
   } else if(transitionPoints.length>0){
     nashAdvice.push('检测到 '+transitionPoints.length+' 个大运交脱共振点：在共振年前后保持战略定力，避免同时做出重大人生决策');
   }
-  var potentialGain = 0;
-  if(energyScore<0) potentialGain += Math.min(10, Math.abs(energyScore)*0.4);
-  if(personScore<0) potentialGain += Math.min(8, Math.abs(personScore)*0.4);
-  if(topoScore<0) potentialGain += Math.min(5, Math.abs(topoScore)*0.3);
-  potentialGain = Math.round(potentialGain * 1.25);
+  // 估算：若双方按建议补位，能量、人格、六亲三维的负分各收回一部分（40%/40%/30%），按总分公式折算，且不超过 100 分
+  var recovered = 0;
+  if(energyScore<0) recovered += 0.25 * Math.min(10, Math.abs(energyScore)*0.4);
+  if(personScore<0) recovered += 0.15 * Math.min(8, Math.abs(personScore)*0.4);
+  if(topoScore<0) recovered += 0.15 * Math.min(5, Math.abs(topoScore)*0.3);
 
   // ════════════════════════════════════════
   // 综合评分 (五维加权)
@@ -683,6 +683,7 @@ function calcSynastry(chartA, chartB){
   // 映射到百分制：五维加权和为 0（各维度都中性）时记 62 分（中等姻缘）。系数 3.2 按随机配对的分布标定：
   // 约 3% 天作之合、20% 良缘佳配、35% 中等姻缘、35% 需要磨合、5% 慎重考虑。
   var finalScore = Math.max(0, Math.min(100, Math.round(62 + rawTotal*3.2)));
+  var potentialGain = Math.max(0, Math.min(100, Math.round(62 + (rawTotal + recovered)*3.2)) - finalScore);
 
   var grade;
   if(finalScore>=90) grade={name:'天作之合',color:'#10b981',emoji:'&#128149;&#128149;&#128149;'};
@@ -761,7 +762,7 @@ function renderSynastryResult(chartA, chartB, result){
 
   // ── 六亲拓扑预警 ──
   if(result.warnings && result.warnings.length > 0){
-    html += '<h3 style="color:#ef4444;margin-top:24px">⚠ 六亲拓扑预警</h3>';
+    html += '<h3 style="color:#ef4444;margin-top:24px">⚠ 预警</h3>';
     html += '<div style="display:flex;flex-direction:column;gap:8px">';
     for(var w=0;w<result.warnings.length;w++){
       var warn = result.warnings[w];
@@ -780,7 +781,7 @@ function renderSynastryResult(chartA, chartB, result){
     html += '<h3 style="color:#8e44ad;margin-top:24px">🎯 纳什均衡建议</h3>';
     if(result.potentialGain > 0){
       html += '<div style="padding:10px 14px;background:rgba(142,68,173,0.06);border-radius:8px;margin-bottom:10px;font-size:.88em;color:#8e44ad">';
-      html += '若双方配合执行以下策略，预计合婚指数可提升约 <b>+'+result.potentialGain+'</b> 分';
+      html += '若双方配合执行以下策略，合婚指数估计可提升约 <b>+'+result.potentialGain+'</b> 分（粗略估算）';
       html += '</div>';
     }
     html += '<div style="display:flex;flex-direction:column;gap:8px">';
