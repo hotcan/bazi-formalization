@@ -524,8 +524,11 @@ function calcSynastry(chartA, chartB){
 
   // 4d. 时柱五行 vs 对方用神
   var ugWxA=chartA.usefulGod.candidates[0].w, ugWxB=chartB.usefulGod.candidates[0].w;
-  if(wxKe(tgWx(htA))===ugWxB){ topoScore-=3; topoNotes.push('男时柱'+WX[tgWx(htA)]+'克女方用神'+WX[ugWxB]+' -3'); warnings.push({level:'warn',text:'[拓扑预警] 男方时柱('+WX[tgWx(htA)]+')克制女方用神('+WX[ugWxB]+')，晚年互动需留意'}); }
-  if(wxKe(tgWx(htB))===ugWxA){ topoScore-=3; topoNotes.push('女时柱'+WX[tgWx(htB)]+'克男方用神'+WX[ugWxA]+' -3'); warnings.push({level:'warn',text:'[拓扑预警] 女方时柱('+WX[tgWx(htB)]+')克制男方用神('+WX[ugWxA]+')，晚年互动需留意'}); }
+  // 单向"时柱克对方用神"很常见（约 35%），只记入说明；双方互克才单列预警
+  var keHA = wxKe(tgWx(htA))===ugWxB, keHB = wxKe(tgWx(htB))===ugWxA;
+  if(keHA){ topoScore-=3; topoNotes.push('男时柱'+WX[tgWx(htA)]+'克女方用神'+WX[ugWxB]+'，晚年互动需留意 -3'); }
+  if(keHB){ topoScore-=3; topoNotes.push('女时柱'+WX[tgWx(htB)]+'克男方用神'+WX[ugWxA]+'，晚年互动需留意 -3'); }
+  if(keHA && keHB) warnings.push({level:'warn',text:'[拓扑预警] 双方时柱互克对方用神（男时柱'+WX[tgWx(htA)]+'克女方用神'+WX[ugWxB]+'，女时柱'+WX[tgWx(htB)]+'克男方用神'+WX[ugWxA]+'），晚年生活节奏与互动需格外留意'});
   // 对称地，时干生对方用神为助（与"克"同为五分之一的概率，正负不偏）
   if(wxSheng(tgWx(htA))===ugWxB){ topoScore+=3; topoNotes.push('男时柱'+WX[tgWx(htA)]+'生女方用神'+WX[ugWxB]+' +3'); }
   if(wxSheng(tgWx(htB))===ugWxA){ topoScore+=3; topoNotes.push('女时柱'+WX[tgWx(htB)]+'生男方用神'+WX[ugWxA]+' +3'); }
@@ -581,7 +584,7 @@ function calcSynastry(chartA, chartB){
           var polarity = 'neutral';
           if(afterA < -0.3 && afterB < -0.3) polarity = 'doom';      // 双凶共振
           else if(afterA > 0.3 && afterB > 0.3) polarity = 'fortune'; // 双吉共振
-          else if(afterA * afterB < 0) polarity = 'diverge';           // 一吉一凶分化
+          else if((afterA > 0.3 && afterB < -0.3) || (afterA < -0.3 && afterB > 0.3)) polarity = 'diverge'; // 一方明显转好、一方明显转差
           transitionPoints.push({year:yr, yrA:transA[ti], yrB:transB[tj], idx:idx, polarity:polarity, afterA:afterA, afterB:afterB});
         }
       }
@@ -591,10 +594,11 @@ function calcSynastry(chartA, chartB){
   // 波动指数：随机两人 30 年里一吉一凶的年份中位数约 9 个，只有明显多于常态（>12）才扣分
   var volPenalty = clashYears.length>12 ? -Math.min(5,(clashYears.length-12)*0.5) : 0;
   // 交脱期叠加额外波动——凶运共振加重惩罚
-  var doomCount = 0, fortuneCount = 0;
+  var doomCount = 0, fortuneCount = 0, divergeCount = 0;
   for(var tpi=0;tpi<transitionPoints.length;tpi++){
     if(transitionPoints[tpi].polarity==='doom') doomCount++;
     if(transitionPoints[tpi].polarity==='fortune') fortuneCount++;
+    if(transitionPoints[tpi].polarity==='diverge') divergeCount++;
   }
   // 同时换运本身不分好坏：双凶共振扣分，双吉共振加分
   if(doomCount > 0) volPenalty -= doomCount * 1.5;
@@ -632,6 +636,9 @@ function calcSynastry(chartA, chartB){
     if(doomCount>0){
       timeDesc += '<br><b style="color:#ef4444">&#9888; 其中 '+doomCount+' 个为双凶共振</b>：双方同时切入低运，负面能量叠加放大，需高度警惕';
     }
+    if(divergeCount>0){
+      timeDesc += '<br>其中 '+divergeCount+' 个为一吉一凶分化：一方转好、一方转差';
+    }
     if(fortuneCount>0){
       timeDesc += '<br><span style="color:#10b981">&#10024; 其中 '+fortuneCount+' 个为双吉共振：双方同时进入好运期，适合共同开创事业</span>';
     }
@@ -639,10 +646,11 @@ function calcSynastry(chartA, chartB){
     if(doomCount>0){
       var doomYears = transitionPoints.filter(function(t){return t.polarity==='doom'}).map(function(t){return t.year+'年'}).join('、');
       warnings.push({level:'alert',text:'[双凶共振] '+doomYears+'前后，双方同时切入凶运大运。共振放大效应下，家庭将承受双倍压力。强烈建议：提前储备经济缓冲、避免同时冒险决策、必要时引入第三方调解'});
-    } else {
-      var tpList = transitionPoints.map(function(tp){return tp.year+'年'}).join('、');
-      warnings.push({level:'warn',text:'[交脱期预警] '+tpList+'前后，双方同时切换大运，是关系转折的窗口期。建议提前做好心理准备与沟通铺垫'});
+    } else if(divergeCount>0){
+      var dvYears = transitionPoints.filter(function(t){return t.polarity==='diverge'}).map(function(t){return t.year+'年'}).join('、');
+      warnings.push({level:'warn',text:'[交脱期预警] '+dvYears+'前后，双方同时换运却走向相反（一方转好、一方转差），是关系转折的窗口期。建议提前做好心理准备与沟通铺垫'});
     }
+    if(doomCount===0 && divergeCount===0) timeDesc += '<br>同时换运本身是关系的转折窗口，宜提前沟通，不必过虑';
   }
 
   details.push({
@@ -667,8 +675,8 @@ function calcSynastry(chartA, chartB){
   if(frictionIndex>0) nashAdvice.push('夫妻宫自刑摩擦指数 F='+frictionIndex.toFixed(2)+'：建议建立固定深度沟通机制（每周一次无手机晚餐），将内部熵增转化为相互理解');
   if(doomCount>0){
     nashAdvice.push('检测到 '+doomCount+' 个双凶共振点：在共振年前 1-2 年开始储备（经济缓冲、情感账户），共振年内严禁双方同时做高风险决策（辞职、投资、搬迁）');
-  } else if(transitionPoints.length>0){
-    nashAdvice.push('检测到 '+transitionPoints.length+' 个大运交脱共振点：在共振年前后保持战略定力，避免同时做出重大人生决策');
+  } else if(divergeCount>0){
+    nashAdvice.push('检测到 '+divergeCount+' 个一吉一凶的换运点：转好的一方多分担、转差的一方多被体谅，换运前后避免同时做出重大人生决策');
   }
   // 估算：若双方按建议补位，能量、人格、六亲三维的负分各收回一部分（40%/40%/30%），按总分公式折算，且不超过 100 分
   var recovered = 0;
@@ -1194,6 +1202,12 @@ function runSynastry(){
   var hf = hourMinToBranch(hhf, mmf);
 
   if(!Ym||!Mm||!Dm||!Yf||!Mf||!Df){ alert('请填写完整的出生信息'); return; }
+  // 数字输入框的 min/max 只约束箭头，手动键入的值需要在这里检查（否则时=24、分=99 会被换算到别的日子）
+  function badTime(Y,hh,mm,hs,ms){ return Y<1800||Y>2200||!/^\d{1,2}$/.test(hs.trim())||!/^\d{1,2}$/.test(ms.trim()||'0')||hh<0||hh>23||mm<0||mm>59; }
+  if(badTime(Ym,hhm,mmm,document.getElementById('syn-hh-m').value,document.getElementById('syn-mm-m').value)||
+     badTime(Yf,hhf,mmf,document.getElementById('syn-hh-f').value,document.getElementById('syn-mm-f').value)){
+    alert('请检查出生时间：年份 1800–2200，时 0–23（必填），分 0–59'); return;
+  }
   if(!isValidSolarDate(Ym,Mm,Dm)||!isValidSolarDate(Yf,Mf,Df)){ alert('出生日期不存在，请检查输入（例如 2 月没有 30、31 日）'); return; }
 
   var chartA = calcFullChart(Ym,Mm,Dm,hm,lonm,hhm,mmm,1);

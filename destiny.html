@@ -976,7 +976,7 @@ function runCalculation(){
   // 夜子时派别: sameDay(默认·晚子时归本日) / nextDay(子初换日派)
   var lateZiMode = params.get('lateZi') === 'nextDay' ? 'nextDay' : 'sameDay';
 
-  if(!Y||!M||!D||isNaN(hh)||!isValidSolarDate(Y,M,D)||hh<0||hh>23||mm<0||mm>59){
+  if(!Y||!M||!D||isNaN(hh)||isNaN(mm)||!isValidSolarDate(Y,M,D)||Y<1800||Y>2200||hh<0||hh>23||mm<0||mm>59){
     document.getElementById('res-steps').innerHTML = '<div class="card" style="text-align:center;padding:40px"><h2>参数缺失或日期无效</h2><p>请从首页输入有效的出生信息后开始排盘。</p><a href="index.html" class="btn" style="display:inline-block;margin-top:16px;text-decoration:none">前往首页</a></div>';
     return;
   }

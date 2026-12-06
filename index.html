@@ -536,6 +536,7 @@ function runCalculation(){
     lon = parseFloat(document.getElementById('inp-lon').value) || 120;
     if(!Y||!M||!D||isNaN(hh)){ alert('请填写完整的公历出生信息'); return; }
     if(!isValidSolarDate(Y,M,D)){ alert('公历日期不存在（'+Y+'年'+M+'月'+D+'日），请检查输入'); return; }
+    if(Y<1800||Y>2200){ alert('年份请在 1800–2200 之间'); return; }
 
   } else if(currentTab === 'lunar'){
     // ── 农历模式：先转公历 ──
@@ -572,6 +573,7 @@ function runCalculation(){
     lon = 120; // 八字模式默认经度
   }
 
+  if(hh<0||hh>23||mm<0||mm>59){ alert('出生时间请填写 时 0–23、分 0–59'); return; }
   var params = new URLSearchParams();
   params.set('year', Y);
   params.set('month', M);
