@@ -289,6 +289,10 @@ var XING_MAP = {2:5,5:8,8:2, 1:10,10:7,7:1, 0:3,3:0, 4:4,6:6,9:9,11:11};
 var SAN_HE_GROUPS = [[8,0,4],[2,6,10],[11,3,7],[5,9,1]];
 var CROSS_POS = ['年','月','日','时'];
 var BRANCH_WT = [1.0, 1.2, 1.5, 1.0];
+// 相刑是双向关系：寅巳、巳申、申寅、丑戌、戌未、未丑、子卯，以及辰午酉亥自刑
+function isXing(a, b){ return XING_MAP[a]===b || XING_MAP[b]===a; }
+// 天干四冲：甲庚、乙辛、丙壬、丁癸（戊己居中不冲）
+function isStemChong(a, b){ return Math.abs(a-b)===6 && Math.min(a,b)<4; }
 
 function calcSynastry(chartA, chartB){
   var pA = chartA.pillars, pB = chartB.pillars;
@@ -309,22 +313,22 @@ function calcSynastry(chartA, chartB){
     if(totalVA > 0) benefitBFromA += wB[w] * (VA[w] / totalVA);
   }
 
-  // ★ 忌神质量溢出：对方的旺五行恰好是我的忌神
+  // 评价向量 w 零和（Σw=0，忌神已取负权重），所以 benefit 本身就包含了"对方旺的是我的忌神"这一项，
+  // 不再另扣忌神分（否则重复计算）。benefit 约在 ±0.3 之间，×40 映射到 ±12 左右，单方上限 ±20。
   var enemyA = chartA.usefulGod.enemy, enemyB = chartB.usefulGod.enemy;
-  var overflowA = 0, overflowB = 0;
-  if(enemyA !== null && enemyA >= 0 && totalVB > 0) overflowA = VB[enemyA] / totalVB * 8;
-  if(enemyB !== null && enemyB >= 0 && totalVA > 0) overflowB = VA[enemyB] / totalVA * 8;
+  var enemyShareA = (enemyA !== null && enemyA >= 0 && totalVB > 0) ? VB[enemyA] / totalVB : 0; // 女方命局中男方忌神的占比
+  var enemyShareB = (enemyB !== null && enemyB >= 0 && totalVA > 0) ? VA[enemyB] / totalVA : 0;
 
-  var energyA = Math.max(-20, Math.min(20, (benefitAFromB - overflowA) * 12));
-  var energyB = Math.max(-20, Math.min(20, (benefitBFromA - overflowB) * 12));
+  var energyA = Math.max(-20, Math.min(20, benefitAFromB * 40));
+  var energyB = Math.max(-20, Math.min(20, benefitBFromA * 40));
   var energyScore = energyA + energyB;
 
   var eLabel = energyScore > 10 ? '互补极佳' : (energyScore > 0 ? '有一定互补' : (energyScore > -10 ? '互补不足' : '互相克害'));
   var eNotes = [];
   eNotes.push('男方从女方获益 '+(energyA>0?'+':'')+energyA.toFixed(1));
   eNotes.push('女方从男方获益 '+(energyB>0?'+':'')+energyB.toFixed(1));
-  if(overflowA > 2) eNotes.push('&#9888; 女方'+WX[enemyA]+'旺为男方忌神(质量溢出-'+overflowA.toFixed(1)+')');
-  if(overflowB > 2) eNotes.push('&#9888; 男方'+WX[enemyB]+'旺为女方忌神(质量溢出-'+overflowB.toFixed(1)+')');
+  if(enemyShareA >= 0.4) eNotes.push('&#9888; 女方'+WX[enemyA]+'旺（占 '+Math.round(enemyShareA*100)+'%），是男方忌神');
+  if(enemyShareB >= 0.4) eNotes.push('&#9888; 男方'+WX[enemyB]+'旺（占 '+Math.round(enemyShareB*100)+'%），是女方忌神');
   details.push({
     dim:'能量互补', weight:'25%', score:energyScore.toFixed(1),
     desc:eNotes.join('。')+'。'+eLabel+'。',
@@ -341,7 +345,7 @@ function calcSynastry(chartA, chartB){
   var frictionIndex = 0; // 摩擦指数（自刑专用）
   if(CHONG_PAIRS[dA]===dB){ palaceScore-=15; palaceNotes.push('日支 '+DZ[dA]+DZ[dB]+' 六冲（夫妻宫互毁）-15'); }
   else if(HE_PAIRS[dA]===dB){ palaceScore+=12; palaceNotes.push('日支 '+DZ[dA]+DZ[dB]+' 六合（夫妻宫和谐）+12'); }
-  if(XING_MAP[dA]===dB){
+  if(isXing(dA, dB)){
     if(dA===dB){
       // ★ 自刑 = 熵增模型：不是"感情变薄"而是"内部摩擦力增加"
       // 自刑不直接扣宫位分，而是产生摩擦指数，影响沟通成本
@@ -359,7 +363,7 @@ function calcSynastry(chartA, chartB){
   // 2b. 日干五合/冲
   var tA = pA.dayMaster, tB = pB.dayMaster;
   if(TG_HE_PAIRS[tA]===tB){ palaceScore+=15; palaceNotes.push('日干 '+TG[tA]+TG[tB]+' 天干五合（灵魂伴侣级吸引）+15'); }
-  if((tA+6)%10===tB||(tB+6)%10===tA){ palaceScore-=6; palaceNotes.push('日干 '+TG[tA]+TG[tB]+' 天干冲（性格冲突）-6'); }
+  if(isStemChong(tA, tB)){ palaceScore-=6; palaceNotes.push('日干 '+TG[tA]+TG[tB]+' 天干冲（性格冲突）-6'); }
 
   // 2c. 年支
   var yA = pA.branches[0], yB = pB.branches[0];
@@ -375,7 +379,8 @@ function calcSynastry(chartA, chartB){
   var crossClash=0, crossHarmony=0;
   for(var i=0;i<4;i++){
     for(var j=0;j<4;j++){
-      if(i===2&&j===2) continue; if(i===0&&j===0) continue;
+      // 日支对日支、年支对年支已在上面单独计分；月支对日支（婆媳、岳婿）与时支对时支（子女宫）在六亲拓扑中计分，这里跳过，避免重复
+      if(i===j&&(i===0||i===2||i===3)) continue; if((i===1&&j===2)||(i===2&&j===1)) continue;
       var bA=pA.branches[i], bB=pB.branches[j], wt=BRANCH_WT[i]*BRANCH_WT[j]*0.3;
       if(CHONG_PAIRS[bA]===bB){
         var d=-wt*3; palaceScore+=d; crossClash++;
@@ -413,14 +418,16 @@ function calcSynastry(chartA, chartB){
   // 3b. 比劫夺财(资源竞争)
   var bjA=profA[0]+profA[1], bjB=profB[0]+profB[1];
   var caiA=profA[4]+profA[5], caiB=profB[4]+profB[5];
-  if(bjA>2.0 && caiB>1.5){
-    var c=-Math.min(5,(bjA-1.5)*1.5); personScore+=c;
+  var jieA = bjA>2.0 && caiB>1.5, jieB = bjB>2.0 && caiA>1.5;
+  if(jieA){
+    var c=-Math.min(6,(bjA-1.5)*3); personScore+=c;
     personNotes.push('男方比劫旺('+bjA.toFixed(1)+')夺女方财星('+caiB.toFixed(1)+') '+c.toFixed(1));
   }
-  if(bjB>2.0 && caiA>1.5){
-    var c=-Math.min(5,(bjB-1.5)*1.5); personScore+=c;
+  if(jieB){
+    var c=-Math.min(6,(bjB-1.5)*3); personScore+=c;
     personNotes.push('女方比劫旺('+bjB.toFixed(1)+')夺男方财星('+caiA.toFixed(1)+') '+c.toFixed(1));
   }
+  if(jieA && jieB){ personScore-=3; personNotes.push('双方比劫互夺：资源与主导权之争 -3'); }
   // 3c. 食伤生财(创造力互利)
   var ssA=profA[2]+profA[3], ssB=profB[2]+profB[3];
   if(ssA>1.5 && caiB>1.0){ var b=Math.min(5,(ssA-1)*1.2); personScore+=b; personNotes.push('男方食伤('+ssA.toFixed(1)+')生女方财：创造力互利 +'+b.toFixed(1)); }
@@ -501,13 +508,13 @@ function calcSynastry(chartA, chartB){
   var mMonA=pA.branches[1], fDayB=pB.branches[2];
   if(CHONG_PAIRS[mMonA]===fDayB){ topoScore-=6; topoNotes.push('男月支'+DZ[mMonA]+'冲女日支'+DZ[fDayB]+'（婆媳冲突）-6'); warnings.push({level:'warn',text:'[婆媳预警] 男方父母宫('+DZ[mMonA]+')与女方夫妻宫('+DZ[fDayB]+')六冲，婆媳关系需刻意经营'}); }
   else if(HE_PAIRS[mMonA]===fDayB){ topoScore+=4; topoNotes.push('男月支'+DZ[mMonA]+'合女日支'+DZ[fDayB]+'（婆媳融洽）+4'); }
-  else if(XING_MAP[mMonA]===fDayB){ topoScore-=3; topoNotes.push('男月支'+DZ[mMonA]+'刑女日支'+DZ[fDayB]+'（婆媳刑伤）-3'); warnings.push({level:'warn',text:'[婆媳预警] 男方父母宫与女方夫妻宫相刑，沟通需格外谨慎'}); }
+  else if(isXing(mMonA, fDayB)){ topoScore-=3; topoNotes.push('男月支'+DZ[mMonA]+'刑女日支'+DZ[fDayB]+'（婆媳刑伤）-3'); warnings.push({level:'warn',text:'[婆媳预警] 男方父母宫与女方夫妻宫相刑，沟通需格外谨慎'}); }
 
   // 4b. 岳婿：女方月支(父母宫) vs 男方日支(配偶宫)
   var fMonB=pB.branches[1], mDayA=pA.branches[2];
   if(CHONG_PAIRS[fMonB]===mDayA){ topoScore-=6; topoNotes.push('女月支'+DZ[fMonB]+'冲男日支'+DZ[mDayA]+'（岳婿冲突）-6'); warnings.push({level:'warn',text:'[岳婿预警] 女方父母宫('+DZ[fMonB]+')与男方夫妻宫('+DZ[mDayA]+')六冲，翁婿关系需维护'}); }
   else if(HE_PAIRS[fMonB]===mDayA){ topoScore+=4; topoNotes.push('女月支'+DZ[fMonB]+'合男日支'+DZ[mDayA]+'（岳婿融洽）+4'); }
-  else if(XING_MAP[fMonB]===mDayA){ topoScore-=3; topoNotes.push('女月支'+DZ[fMonB]+'刑男日支'+DZ[mDayA]+'（岳婿刑伤）-3'); }
+  else if(isXing(fMonB, mDayA)){ topoScore-=3; topoNotes.push('女月支'+DZ[fMonB]+'刑男日支'+DZ[mDayA]+'（岳婿刑伤）-3'); }
 
   // 4c. 子女宫：双方时柱对撞
   var hA=pA.branches[3], hB=pB.branches[3], htA=pA.stems[3], htB=pB.stems[3];
@@ -519,6 +526,9 @@ function calcSynastry(chartA, chartB){
   var ugWxA=chartA.usefulGod.candidates[0].w, ugWxB=chartB.usefulGod.candidates[0].w;
   if(wxKe(tgWx(htA))===ugWxB){ topoScore-=3; topoNotes.push('男时柱'+WX[tgWx(htA)]+'克女方用神'+WX[ugWxB]+' -3'); warnings.push({level:'warn',text:'[拓扑预警] 男方时柱('+WX[tgWx(htA)]+')克制女方用神('+WX[ugWxB]+')，晚年互动需留意'}); }
   if(wxKe(tgWx(htB))===ugWxA){ topoScore-=3; topoNotes.push('女时柱'+WX[tgWx(htB)]+'克男方用神'+WX[ugWxA]+' -3'); warnings.push({level:'warn',text:'[拓扑预警] 女方时柱('+WX[tgWx(htB)]+')克制男方用神('+WX[ugWxA]+')，晚年互动需留意'}); }
+  // 对称地，时干生对方用神为助（与"克"同为五分之一的概率，正负不偏）
+  if(wxSheng(tgWx(htA))===ugWxB){ topoScore+=3; topoNotes.push('男时柱'+WX[tgWx(htA)]+'生女方用神'+WX[ugWxB]+' +3'); }
+  if(wxSheng(tgWx(htB))===ugWxA){ topoScore+=3; topoNotes.push('女时柱'+WX[tgWx(htB)]+'生男方用神'+WX[ugWxA]+' +3'); }
 
   topoScore = Math.max(-20, Math.min(20, topoScore));
   if(!topoNotes.length) topoNotes.push('六亲宫位无明显冲突');
@@ -578,16 +588,17 @@ function calcSynastry(chartA, chartB){
     }
   }
 
-  // 波动指数惩罚
-  var volPenalty = clashYears.length>=5 ? -Math.min(5,(clashYears.length-4)*1.5) : 0;
+  // 波动指数：随机两人 30 年里一吉一凶的年份中位数约 9 个，只有明显多于常态（>12）才扣分
+  var volPenalty = clashYears.length>12 ? -Math.min(5,(clashYears.length-12)*0.5) : 0;
   // 交脱期叠加额外波动——凶运共振加重惩罚
   var doomCount = 0, fortuneCount = 0;
   for(var tpi=0;tpi<transitionPoints.length;tpi++){
     if(transitionPoints[tpi].polarity==='doom') doomCount++;
     if(transitionPoints[tpi].polarity==='fortune') fortuneCount++;
   }
-  if(transitionPoints.length >= 2) volPenalty -= transitionPoints.length * 0.5;
-  if(doomCount > 0) volPenalty -= doomCount * 1.5; // 双凶共振额外重罚
+  // 同时换运本身不分好坏：双凶共振扣分，双吉共振加分
+  if(doomCount > 0) volPenalty -= doomCount * 1.5;
+  if(fortuneCount > 0) volPenalty += fortuneCount * 1.5;
 
   // Pearson
   var pearson = 0;
@@ -609,7 +620,7 @@ function calcSynastry(chartA, chartB){
     var cyList = clashYears.slice(0,5).map(function(c){ return c.year+'年'; }).join('、');
     timeDesc += '<br>&#9888; 检测到 <b>'+clashYears.length+'</b> 个争吵高危年'+(clashYears.length<=5?'('+cyList+')':'');
   }
-  if(volPenalty<0) timeDesc += '。波动指数过高 '+volPenalty.toFixed(1);
+  if(volPenalty<0) timeDesc += '。波动与凶运共振 '+volPenalty.toFixed(1); else if(volPenalty>0) timeDesc += '。吉运共振 +'+volPenalty.toFixed(1);
   if(transitionPoints.length>0){
     var tpParts = transitionPoints.map(function(tp){
       var label = tp.year+'年';
@@ -652,7 +663,7 @@ function calcSynastry(chartA, chartB){
     if(bjA>2||bjB>2) nashAdvice.push('比劫旺方需在经济决策上给予对方更多自主权');
   }
   if(topoScore<-5) nashAdvice.push('六亲拓扑存在冲突：建议减少双方原生家庭的直接互动频率，保持适度距离');
-  if(clashYears.length>3) nashAdvice.push('大运中有 '+clashYears.length+' 个争吵高危年：建议提前规划，在对方低运年给予更多包容与支持');
+  if(clashYears.length>12) nashAdvice.push('大运中有 '+clashYears.length+' 个争吵高危年：建议提前规划，在对方低运年给予更多包容与支持');
   if(frictionIndex>0) nashAdvice.push('夫妻宫自刑摩擦指数 F='+frictionIndex.toFixed(2)+'：建议建立固定深度沟通机制（每周一次无手机晚餐），将内部熵增转化为相互理解');
   if(doomCount>0){
     nashAdvice.push('检测到 '+doomCount+' 个双凶共振点：在共振年前 1-2 年开始储备（经济缓冲、情感账户），共振年内严禁双方同时做高风险决策（辞职、投资、搬迁）');
@@ -669,7 +680,9 @@ function calcSynastry(chartA, chartB){
   // 综合评分 (五维加权)
   // ════════════════════════════════════════
   var rawTotal = energyScore*0.25 + palaceScore*0.25 + personScore*0.15 + topoScore*0.15 + timeScore*0.2;
-  var finalScore = Math.max(0, Math.min(100, Math.round(50 + rawTotal*1.25)));
+  // 映射到百分制：五维加权和为 0（各维度都中性）时记 62 分（中等姻缘）。系数 3.2 按随机配对的分布标定：
+  // 约 3% 天作之合、20% 良缘佳配、35% 中等姻缘、35% 需要磨合、5% 慎重考虑。
+  var finalScore = Math.max(0, Math.min(100, Math.round(62 + rawTotal*3.2)));
 
   var grade;
   if(finalScore>=90) grade={name:'天作之合',color:'#10b981',emoji:'&#128149;&#128149;&#128149;'};
