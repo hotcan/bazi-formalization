@@ -187,7 +187,7 @@ var WEN_CHANG = [5, 6, 8, 9, 8, 9, 11, 0, 2, 3];
 var XUE_TANG = [11, 11, 2, 2, 8, 8, 5, 5, 8, 8]; // 甲乙丙丁戊己庚辛壬癸
 // 词馆 (日干的临官/禄位): 与 LU_SHEN 相同 — 但词馆特指文化才艺意涵
 // 国印贵人 (日干→地支): 文治武功印信
-var GUO_YIN = [11, 0, 2, 5, 2, 5, 5, 6, 8, 9]; // 甲亥/乙子/丙寅/丁巳/戊寅/己巳/庚巳/辛午/壬申/癸酉
+var GUO_YIN = [10, 11, 1, 2, 1, 2, 4, 5, 7, 8]; // 甲戌/乙亥/丙丑/丁寅/戊丑/己寅/庚辰/辛巳/壬未/癸申（《三命通会》）
 // 驿马 (年支/日支 所在三合局 → 冲出位)
 var YI_MA = [2, 11, 8, 5, 2, 11, 8, 5, 2, 11, 8, 5];
 // 桃花/咸池 (年支/日支 所在三合局 → 沐浴位)
@@ -212,8 +212,8 @@ var TIAN_DE = [
 var JIN_YU = [4, 5, 7, 8, 7, 8, 10, 11, 1, 2];
 // 太极贵人 (日干→地支对)
 var TAI_JI = [[0, 6], [0, 6], [3, 9], [3, 9], [4, 10, 1, 7], [4, 10, 1, 7], [2, 11], [2, 11], [5, 8], [5, 8]];
-// 天医 (月支→地支): 月支+1取正
-var TIAN_YI_STAR = function (mBranch) { return (mBranch + 1) % 12; };
+// 天医 (月支→地支): 月支前一位（正月寅见丑、二月卯见寅……）
+var TIAN_YI_STAR = function (mBranch) { return (mBranch + 11) % 12; };
 
 function calcShenSha(pillars) {
   var sha = [];
@@ -258,6 +258,13 @@ function calcShenSha(pillars) {
   // 华盖 (以年支查四支)
   for (var i = 0; i < 4; i++) {
     if (branches[i] === HUA_GAI[yBranch]) sha.push({ name: '华盖', pos: posName[i] + '支', star: '孤', desc: '聪明孤高，利宗教艺术' });
+  }
+  // 孤辰 / 寡宿 (以年支三会方查月、日、时支): 亥子丑→寅/戌 寅卯辰→巳/丑 巳午未→申/辰 申酉戌→亥/未
+  var fangIdx = Math.floor(((yBranch + 1) % 12) / 3); // 0=亥子丑 1=寅卯辰 2=巳午未 3=申酉戌
+  var GU_CHEN = [2, 5, 8, 11][fangIdx], GUA_SU = [10, 1, 4, 7][fangIdx];
+  for (var i = 1; i < 4; i++) {
+    if (branches[i] === GU_CHEN) sha.push({ name: '孤辰', pos: posName[i] + '支', star: '孤', desc: '性情独立，六亲缘分偏淡，宜主动经营人际' });
+    if (branches[i] === GUA_SU) sha.push({ name: '寡宿', pos: posName[i] + '支', star: '孤', desc: '内敛自守，感情表达含蓄，宜多沟通' });
   }
   // 将星 (以年支查四支)
   for (var i = 0; i < 4; i++) {
@@ -1125,6 +1132,7 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
   kongWang = kongWang || [];
   // 计算每个地支位的藏干乘数 (默认1.0)
   var branchMul = [1.0, 1.0, 1.0, 1.0];
+  var xingApplied = {}; // 相刑：各支已被刑的次数（用于边际递减）
   var branchWxBoost = {}; // ★ 土冲土分元素增减: branchWxBoost[pos][wxIdx] = multiplier
   // 合化转化记录: branchIdx → {transform: true, targetWx: n}
   var branchTransform = {};
@@ -1429,10 +1437,11 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
       var baseMul_i = heXI ? (heXI === 'full' ? 1.0 : 0.98) : 0.92;
       var baseMul_j = heXJ ? (heXJ === 'full' ? 1.0 : 0.98) : 0.92;
       // 边际递减：该支被刑次数>=2时，第 2 次及以后削弱幅度 ×0.5
-      var xingCountI = (posRels[rel.i] && posRels[rel.i]['相刑']) ? posRels[rel.i]['相刑'].length : 1;
-      var xingCountJ = (posRels[rel.j] && posRels[rel.j]['相刑']) ? posRels[rel.j]['相刑'].length : 1;
-      if (xingCountI > 1 && !heXI) baseMul_i = 1 - (1 - baseMul_i) * 0.5;
-      if (xingCountJ > 1 && !heXJ) baseMul_j = 1 - (1 - baseMul_j) * 0.5;
+      // 按"已施加次数"计：同一支第一次被刑足额折损，第二次起减半
+      var xingDoneI = xingApplied[rel.i] || 0, xingDoneJ = xingApplied[rel.j] || 0;
+      if (xingDoneI >= 1 && !heXI) baseMul_i = 1 - (1 - baseMul_i) * 0.5;
+      if (xingDoneJ >= 1 && !heXJ) baseMul_j = 1 - (1 - baseMul_j) * 0.5;
+      xingApplied[rel.i] = xingDoneI + 1; xingApplied[rel.j] = xingDoneJ + 1;
       var xMul_i = baseMul_i < 1.0 ? (heXI ? baseMul_i : decayMul(baseMul_i, rel.i, rel.j)) : 1.0;
       var xMul_j = baseMul_j < 1.0 ? (heXJ ? baseMul_j : decayMul(baseMul_j, rel.i, rel.j)) : 1.0;
       branchMul[rel.i] *= xMul_i;
@@ -1746,7 +1755,7 @@ function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang, monthTransf
     }
   }
 
-  return { r: r, gamma0: gamma0, S_tong: S_tong, S_tong_adj: S_tong_adj, S_yi: S_yi, yinFactor: yinFactor, name: strengthName(r), hasRoot: hasRoot, rootInfo: rootInfo };
+  return { r: r, gamma0: gamma0, monthWt: MONTH_WT, S_tong: S_tong, S_tong_adj: S_tong_adj, S_yi: S_yi, yinFactor: yinFactor, name: strengthName(r), hasRoot: hasRoot, rootInfo: rootInfo };
 }
 
 // 五行旺衰向量
@@ -1997,16 +2006,11 @@ function generateLifeEvents(pillars, dzEffects, strength, gender, hiddenPillars)
   }
 
   // ── 7. 燥土脆金警告 ──
-  if (pillars.dayMasterWx === 3) { // 金日主
-    for (var i = 0; i < notes.length; i++) {
-      if (notes[i].indexOf && notes[i].indexOf('yinFactor') >= 0) {
-        events.push({
-          level: 'alert', palace: '全局',
-          desc: '燥土脆金：命局过燥(H值过高)，印星(土)无法生扶日主(金)，金在烈火中熔化。'
-        });
-        break;
-      }
-    }
+  if (pillars.dayMasterWx === 3 && strength && strength.yinFactor < 1) { // 金日主且燥土生金失效
+    events.push({
+      level: 'alert', palace: '全局',
+      desc: '燥土脆金：命局过燥(H值过高)，印星(土)无法生扶日主(金)，金在烈火中熔化。'
+    });
   }
 
   // ── 8. 神煞×大运×格局联合推演 ──
@@ -2201,8 +2205,11 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
     else if (congType === '从杀格') result.enemy = wShiShang; // 食伤制杀破格
     else if (congType === '从儿格') result.enemy = wYin; // 印夺食
     else result.enemy = wYin; // 从势格/通用: 忌印
-    result.candidates = [{ w: wMax, p: 0.7, name: WX[wMax] + '(' + congType + '·从势)' },
-    { w: wShiShang, p: 0.2, name: WX[wShiShang] + '(泄秀)' }];
+    // 第二候选：从财取食伤（生财）、从杀取财（生杀）、从儿取财（食伤生财）；均不与忌神重复
+    var wSecond = (wMax === wShiShang) ? wCai : (wMax + 4) % 5;
+    var secondName = (wMax === wShiShang) ? '(食伤生财)' : (wSecond === wShiShang ? '(泄秀生财)' : '(财生杀)');
+    result.candidates = [{ w: wMax, p: 0.7, name: WX[wMax] + '(' + congType + '·从势)' }];
+    if (wSecond !== result.enemy && wSecond !== wMax) result.candidates.push({ w: wSecond, p: 0.2, name: WX[wSecond] + secondName });
   } else if (r > 0.85) {
     // 专旺格: 顺势泄秀 (定义5.15)
     // 《滴天髓》："独象喜行财地，而财神要旺"
@@ -2244,28 +2251,28 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
         // 《滴天髓》："两气成象...象不可破也"
         if (xiangsheng) {
           var shengNames = {
-            '01': '水木清华', '10': '水木清华',  // 木+水(水生木)
-            '12': '木火通明', '21': '木火通明',  // 木+火(木生火)
-            '23': '火土成慈', '32': '火土成慈',  // 火+土(火生土)
-            '34': '土金毓秀', '43': '土金毓秀',  // 土+金(土生金)
-            '40': '金水相涵', '04': '金水相涵'   // 金+水(金生水)
+            '01': '木火通明', '10': '木火通明',  // 木+火(木生火)
+            '12': '火土成慈', '21': '火土成慈',  // 火+土(火生土)
+            '23': '土金毓秀', '32': '土金毓秀',  // 土+金(土生金)
+            '34': '金水相涵', '43': '金水相涵',  // 金+水(金生水)
+            '40': '水木清华', '04': '水木清华'   // 水+木(水生木)
           };
           var pairKey = '' + s1.w + s2.w;
           var xiangName = shengNames[pairKey] || '两神成象';
           result.specialPattern = xiangName;
           // 两神成象取泄秀五行为用（被生方再生的五行）
           // 如木火通明→取土泄火；金水相涵→取木泄水
-          var shengFang = d12 === 1 ? s1.w : s2.w; // 被生方
-          var xieWx = wxSheng(shengFang); // 泄秀五行
-          // 也喜被克方（财星）作为化气出口
+          // d12 === 1：s1 生 s2；d12 === 4：s2 生 s1
+          var shengFang = d12 === 1 ? s2.w : s1.w; // 被生方（象之所归）
+          var genFang = d12 === 1 ? s1.w : s2.w;   // 生方（象之源头）
+          var xieWx = wxSheng(shengFang); // 泄秀五行 = 被生方所生
           result.primary = xieWx;
-          result.enemy = (w0 + 3) % 5; // 忌破象之五行（克局中较弱一方的五行）
-          var keFang = d12 === 1 ? s2.w : s1.w; // 生方（较弱一端）
-          var poXiang = (keFang + 3) % 5; // 克生方的五行 = 破象
+          var poXiang = (genFang + 3) % 5; // 克生方的五行 = 破象
           result.enemy = poXiang;
           result.candidates = [
             { w: xieWx, p: 0.5, name: WX[xieWx] + '(' + xiangName + '·泄秀)' },
-            { w: shengFang, p: 0.3, name: WX[shengFang] + '(顺象)' }
+            { w: shengFang, p: 0.3, name: WX[shengFang] + '(顺象)' },
+            { w: genFang, p: 0.2, name: WX[genFang] + '(象源)' } // 两神皆为象之本体，不可作忌
           ];
         }
 
@@ -2864,12 +2871,12 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
     var DM_LIKES = {
       0: [{wantTg:6, note:'甲木喜庚金——参天大木喜斧斤雕琢成栋梁', cond:function(r){return r>0.4;}}],
       1: [{wantTg:2, note:'乙木喜丙火——花草向阳，生机勃发', cond:function(r){return true;}}],
-      2: [{wantTg:8, note:'丙火喜壬水——日照江湖，光辉映海（同已有规则）', cond:function(r){return true;}}],
+      2: [{wantTg:8, note:'丙火喜壬水——日照江湖，光辉映海', cond:function(r){return true;}}],
       3: [{wantTg:0, note:'丁火喜甲木——灯烛得干柴续焰', cond:function(r){return true;}}, {wantTg:8, note:'丁火见壬水——星河映月，主清贵', cond:function(r){return r>0.4;}}],
       4: [{wantTg:0, note:'戊土喜甲木——厚土得疏通方生万物', cond:function(r){return true;}}, {wantTg:2, note:'戊土喜丙火——高山得阳，万物向荣', cond:function(r){return true;}}],
       5: [{wantTg:2, note:'己土喜丙火——田园得阳光照暖', cond:function(r){return true;}}, {wantTg:9, note:'己土喜癸水——田园得雨露润泽', cond:function(r){return true;}}],
       6: [{wantTg:3, note:'庚金喜丁火——顽铁入炉方成利器', cond:function(r){return r>0.5;}}, {wantTg:0, note:'庚金喜甲木——劈甲引丁，金木成器', cond:function(r){return r>0.5;}}],
-      7: [{wantTg:8, note:'辛金喜壬水——珠玉得清水洗磨，光华自显（同已有规则）', cond:function(r){return true;}}],
+      7: [{wantTg:8, note:'辛金喜壬水——珠玉得清水洗磨，光华自显', cond:function(r){return true;}}],
       8: [{wantTg:6, note:'壬水喜庚金——源头清澈，金水相生', cond:function(r){return true;}}, {wantTg:2, note:'壬水夏月喜丙火——水火既济', cond:function(r){var mWx = getSeasonWx(branches[1]); return mWx===1;}}],
       9: [{wantTg:6, note:'癸水喜庚金——清源活水，滋养万物', cond:function(r){return true;}}, {wantTg:2, note:'癸水冬月喜丙火——阳光融冰，调候第一', cond:function(r){var mWx = getSeasonWx(branches[1]); return mWx===4;}}]
     };
@@ -2879,7 +2886,9 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
       if (hasStem(lk.wantTg) && lk.cond(r)) {
         // 只有在该规则未被特定触发时才补这条通用的
         var generic = TG[t0]+'日喜见'+TG[lk.wantTg];
-        if (!existingRuleSet[generic]) {
+        // 已有同一对天干的专门规则（如"丙火见壬水"）时不再重复
+        var covered = natureNotes.some(function (n) { return n.rule.indexOf(TG[t0]) >= 0 && n.rule.indexOf(TG[lk.wantTg]) >= 0; });
+        if (!existingRuleSet[generic] && !covered) {
           natureNotes.push({ rule: generic, desc: lk.note, src:'《穷通宝鉴·十干论》', effect:'格局加分项' });
           existingRuleSet[generic] = true;
         }
@@ -2929,13 +2938,12 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
     // 例：冬月(水)火用木火 —— 月令永远是水，用神木火本就克/被克关系，不可能"得月令真气"
     // 这类假神是结构必然，不是缺陷；区别于"缺陷性假神"（原本可得月令但巧合未得）
     var monthBenWx = benQiWx;
-    var dmWxLocal = typeof dayMasterWx !== 'undefined' ? dayMasterWx : (stems ? tgWx(stems[2]) : -1);
+    var dmWxLocal = w0; // 日主五行（已含日干合化）
     // 结构性假神判定：当"扶抑/调候/格局"推出的用神 与 月令五行 天然冲突（克/被克/同气但不当令）
     function isStructuralFake(candWx) {
       if (candWx === monthBenWx) return false; // 本就得令，不可能是结构性假神
       // 日主所在的季节 vs 用神所需：冬火/夏水/秋木/春金 这些日主天然不得月令扶助
-      var dmSeason = [0,0,1,1,1,2,2,2,3,3,3,0][monthBranch]; // 寅卯辰=春 巳午未=夏 申酉戌=秋 亥子丑=冬
-      var dmWxBySeason = [0,1,3,4][dmSeason]; // 春令木、夏令火、秋令金、冬令水
+      var dmWxBySeason = getSeasonWx(monthBranch); // 春令木、夏令火、秋令金、冬令水
       if (dmWxLocal !== dmWxBySeason) {
         // 日主本来就不当令 → 用印比扶身就是结构性假神（必然现象）
         var wYinL = (dmWxLocal + 4) % 5;
@@ -3404,8 +3412,8 @@ function calcEnYuan(pillars, usefulGod, strength) {
   var verdict = '';
   if (enCount >= 2 && yuanCount === 0) verdict = '恩多怨少——贵人环绕，一生顺遂';
   else if (enCount > yuanCount) verdict = '恩多于怨——助力为主，虽有波折但终有贵人';
-  else if (yuanCount > enCount) verdict = '怨多于恩——压力为主，需自强不息';
   else if (yuanCount >= 2 && enCount === 0) verdict = '怨深恩浅——六亲缘薄，凡事靠自己';
+  else if (yuanCount > enCount) verdict = '怨多于恩——压力为主，需自强不息';
   else verdict = '恩怨参半——人生起伏，祸福相依';
 
   return {
@@ -3563,7 +3571,7 @@ function calcSourceFlow(pillars, Vstar, usefulGod) {
   var bw = w0;
   for (var step = 0; step < 4; step++) {
     var prev = wxFanSheng(bw); // 生我的五行
-    if (exists[prev]) {
+    if (exists[prev] && forwardChain.indexOf(prev) < 0) { // 已在顺生链上则成环，不再重复
       backChain.unshift(prev);
       bw = prev;
     } else {
@@ -3899,6 +3907,7 @@ function jdToDateStr(jd) {
   var frac = (jd + 0.5) - jdn; // 一天中的小数部分 (0=午夜)
   var g = jdnToGregorian(jdn);
   var totalMin = Math.round(frac * 1440);
+  if (totalMin >= 1440) { totalMin -= 1440; g = jdnToGregorian(jdn + 1); } // 23:59:30 以后进位到次日 00:00
   var hh = Math.floor(totalMin / 60);
   var mm = totalMin % 60;
   return g.y + '年' + g.m + '月' + g.d + '日 ' + (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
@@ -4158,7 +4167,7 @@ function analyzeDaYunSignals(pillars, daYun, usefulGod, strength, Vfinal, clarit
           periodIdx: pi, period: p, type: 'jia_shen_mixed',
           level: 'warn',
           title: '用神得运·忌神同来',
-          desc: '大运' + p.name + '带来用神' + WX[ugWx] + '+' + ugBoost.toFixed(1) + '，但同时带来忌神' + WX[enemyWx] + '+' + enemyBoost.toFixed(1) +
+          desc: '大运' + p.name + '带来用神' + WX[ugWx] + '+' + ugBoost.toFixed(1) + (enemyWx !== null && enemyWx !== undefined ? '，但同时带来忌神' + WX[enemyWx] + '+' + enemyBoost.toFixed(1) : '，但同运其它五行抵消了助力') +
             '，按评价向量的净作用为' + (dyNet >= 0 ? '+' : '') + dyNet.toFixed(2) + '：吉凶互见，以流年为准，不宜笼统视为好运。'
         });
       } else if (ugBoost >= 0.8) {
@@ -4424,8 +4433,10 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
 
   // calcPillars 的 hour 参数是地支序号(0-11)，不是钟表时
   var targetBranch = hs[1];
-  // 用于 URL 的钟表时近似值（取时辰中间值）
-  var clockHH = targetBranch === 0 ? 0 : targetBranch * 2;
+  // 候选钟表时间：先取时辰正中，再试夏令时(+1h)与偏移，子时先取当日早子(00:xx)，再取晚子(23:xx，sameDay 下日柱不变、时干按次日)
+  var clockTries = targetBranch === 0
+    ? [[0, 30], [1, 30], [0, 15], [0, 45], [23, 30], [23, 45], [23, 15]]
+    : [[targetBranch * 2, 0], [targetBranch * 2 + 1, 0], [targetBranch * 2, 30], [targetBranch * 2 - 1, 30]];
 
   // 从年柱推算所有可能的公历年份（60年一轮）
   var yearIdx = gzIdx(ys[0], ys[1]);
@@ -4446,15 +4457,21 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
 
     for(var jdn = firstJDN; jdn < startJDN + 500; jdn += 60){
       var g = jdnToGregorian(jdn);
-      try {
-        var p = calcPillars(g.y, g.m, g.d, targetBranch);
-        if(p.stems[0]===ys[0] && p.branches[0]===ys[1] &&
-           p.stems[1]===ms[0] && p.branches[1]===ms[1] &&
-           p.stems[2]===ds[0] && p.branches[2]===ds[1] &&
-           p.stems[3]===hs[0] && p.branches[3]===hs[1]){
-          matches.push({ year:g.y, month:g.m, day:g.d, hour:clockHH, minute:0 });
-        }
-      } catch(e){}
+      // 用与排盘页完全相同的参数（经度120、钟表时分、sameDay）逐个验证候选钟表时间，
+      // 返回真正能排出该四柱的时间（含夏令时与真太阳时修正）
+      for(var ti = 0; ti < clockTries.length; ti++){
+        var th = clockTries[ti][0], tm = clockTries[ti][1];
+        try {
+          var p = calcPillars(g.y, g.m, g.d, hourMinToBranch(th, tm), 120, th, tm, 'sameDay');
+          if(p.stems[0]===ys[0] && p.branches[0]===ys[1] &&
+             p.stems[1]===ms[0] && p.branches[1]===ms[1] &&
+             p.stems[2]===ds[0] && p.branches[2]===ds[1] &&
+             p.stems[3]===hs[0] && p.branches[3]===hs[1]){
+            matches.push({ year:g.y, month:g.m, day:g.d, hour:th, minute:tm });
+            break;
+          }
+        } catch(e){}
+      }
     }
   }
   return matches;

@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261205e"></script>
+<script src="bazi-core.js?v=20261207"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -1129,7 +1129,7 @@ function runCalculation(){
     var hasDivergence = Object.keys(uniqMethod).length > 0;
 
     // 格局速读
-    var patternText = usefulGod.specialPattern || (usefulGod.primaryFormat || '正格');
+    var patternText = usefulGod.specialPattern || ((pattern && pattern.name) || '正格');
 
     // 行动建议（三条）
     var advices = [];
@@ -1588,11 +1588,12 @@ function runCalculation(){
   var wWoSheng = (w0 + 1) % 5;
   var STAGE_NAMES_4a = ['长生','沐浴','冠带','临官','帝旺','衰','病','死','墓','绝','胎','养'];
   var PILLAR_LABELS = ['年支','月支','日支','时支'];
-  var GAMMA_WT = [0.05, 0.85, 0.05, 0.05];
+  var MW = (strength.monthWt !== undefined) ? strength.monthWt : 0.85; // 与引擎一致：月支空亡/合化时降为 0.55
+  var GAMMA_WT = [(1-MW)/3, MW, (1-MW)/3, (1-MW)/3];
   var t0 = pillars.dayMaster;
 
   html += '<div style="margin:12px 0;padding:10px 14px;background:rgba(178,58,46,0.03);border:1px solid rgba(178,58,46,0.12);border-radius:8px">';
-  html += '<div style="font-size:.9em;font-weight:600;color:var(--accent2);margin-bottom:8px">日主旺衰系数 γ̄₀ 计算 '+tipHtml('γ̄₀','《渊海子平》："日干为主，月令提纲，长生禄旺为根基"','γ̄₀ = 日主天干在四柱地支的十二长生状态加权平均。月支为提纲，权重85%；年/日/时支各5%。')+'</div>';
+  html += '<div style="font-size:.9em;font-weight:600;color:var(--accent2);margin-bottom:8px">日主旺衰系数 γ̄₀ 计算 '+tipHtml('γ̄₀','《渊海子平》："日干为主，月令提纲，长生禄旺为根基"','γ̄₀ = 日主天干在四柱地支的十二长生状态加权平均。月支为提纲，权重85%；年/日/时支各5%。月支空亡或参与合化时提纲虚浮，月支权重降为55%，其余三支各15%。')+'</div>';
   html += '<table style="font-size:.85em;margin-bottom:6px"><tr><th style="width:52px">柱位</th><th style="width:36px">地支</th><th>十二长生</th><th>γ 值</th><th>权重</th><th>贡献</th></tr>';
   var gammaSum = 0;
   for(var gi=0;gi<4;gi++){
@@ -1805,7 +1806,9 @@ function runCalculation(){
     '偏印格': { base:'偏门智慧：直觉强、对冷门领域敏感、常有独到见解。偏印格适合玄学、心理、技术、研究这类"小众但深"的领域。', strong:'身强枭神——独立思考能力极强但易孤僻，宜主动社交，避免完全内缩。', weak:'身弱偏印——灵感多但难转化，宜借财制印，把兴趣变成能变现的技能。' },
     '比肩格': { base:'同行合伙型：独立、好面子、有领导潜质但不容易服人。比肩格适合团队共创、合伙创业、同业竞合。', strong:'身强比劫旺——自我意识强，忌争财夺权，宜往泄秀/制官方向发展。', weak:'身弱得比——兄弟姐妹/同道是你的稳定力量，宜合伙而非单干。' },
     '劫财格': { base:'竞争型体质：行动力强、抗压高、但不宜涉赌/投机。劫财格在竞争环境里能发光，在安稳环境里反而容易内耗。', strong:'身强劫旺——争胜心强，宜去打硬仗的地方，避开平和的小池塘。', weak:'身弱得劫——劫财来帮身，但仍忌见比劫过旺夺财。' },
-    '羊刃格': { base:'锋芒毕露：能力强、敢作敢当、适合需要"狠劲"的岗位。羊刃格在军警、急诊、竞赛、极限运动等高强度领域最容易出头。', strong:'身强羊刃——锋芒太盛，宜正官/七杀来制衡。', weak:'身弱羊刃——刃不成器，反而成为情绪负担，宜在团队中找归属。' }
+    '羊刃格': { base:'锋芒毕露：能力强、敢作敢当、适合需要"狠劲"的岗位。羊刃格在军警、急诊、竞赛、极限运动等高强度领域最容易出头。', strong:'身强羊刃——锋芒太盛，宜正官/七杀来制衡。', weak:'身弱羊刃——刃不成器，反而成为情绪负担，宜在团队中找归属。' },
+    '阳刃格': { base:'锋芒毕露：能力强、敢作敢当、适合需要"狠劲"的岗位。羊刃格在军警、急诊、竞赛、极限运动等高强度领域最容易出头。', strong:'身强羊刃——锋芒太盛，宜正官/七杀来制衡。', weak:'身弱羊刃——刃不成器，反而成为情绪负担，宜在团队中找归属。' },
+    '建禄格': { base:'自立自强：月令临官禄地，根基扎实、靠本事吃饭，不喜依附。建禄格的发展多靠自身积累，祖荫较薄但后劲足。', strong:'身强建禄——自我驱动力强，宜见财官食伤来泄耗发挥，忌再逢比劫争夺。', weak:'身弱建禄——虽有禄根但力量不足，宜印比扶持，循序渐进。' }
   };
   var portrait = PATTERN_PORTRAIT[patternName];
   if (portrait) {
@@ -2962,7 +2965,7 @@ window.addEventListener('DOMContentLoaded', function(){
 });
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-07</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

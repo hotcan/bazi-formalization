@@ -156,7 +156,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
           <select id="syn-city-m" onchange="updateLonFromCity('m')"><option value="">选择城市</option></select>
         </div>
       </div>
-      <input type="hidden" id="syn-lon-m" value="116.4">
+      <input type="hidden" id="syn-lon-m" value="120">
     </div>
 
     <!-- 女方 -->
@@ -190,7 +190,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
           <select id="syn-city-f" onchange="updateLonFromCity('f')"><option value="">选择城市</option></select>
         </div>
       </div>
-      <input type="hidden" id="syn-lon-f" value="116.4">
+      <input type="hidden" id="syn-lon-f" value="120">
     </div>
   </div>
 
@@ -214,7 +214,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
 </section>
 
 <!-- Shared Core Engine -->
-<script src="bazi-core.js?v=20261205e"></script>
+<script src="bazi-core.js?v=20261207"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -226,6 +226,7 @@ function updateCityList(side){
   var prov = document.getElementById('syn-prov-'+side).value;
   var citySelect = document.getElementById('syn-city-'+side);
   citySelect.innerHTML = '<option value="">选择城市</option>';
+  document.getElementById('syn-lon-'+side).value = 120;
   if(prov && PROVINCE_CITY[prov]){
     PROVINCE_CITY[prov].forEach(function(c){
       var opt = document.createElement('option');
@@ -241,7 +242,7 @@ function updateCityList(side){
 }
 function updateLonFromCity(side){
   var v = document.getElementById('syn-city-'+side).value;
-  if(v) document.getElementById('syn-lon-'+side).value = v;
+  document.getElementById('syn-lon-'+side).value = v || 120;
 }
 
 // 初始化省份下拉
@@ -486,7 +487,7 @@ function calcSynastry(chartA, chartB){
 
   // 摩擦指数放大人格冲突
   if(frictionIndex > 0 && personScore < 0){
-    var frictionAmp = personScore * frictionIndex * -0.5; // 摩擦放大负面人格
+    var frictionAmp = personScore * frictionIndex * 0.5; // 摩擦放大负面人格（personScore<0，结果更负）
     personScore += frictionAmp;
     personNotes.push('夫妻宫自刑摩擦放大人格冲突 '+frictionAmp.toFixed(1));
   }
@@ -574,7 +575,7 @@ function calcSynastry(chartA, chartB){
       var diff = Math.abs(transA[ti] - transB[tj]);
       if(diff <= 1){
         var yr = Math.round((transA[ti]+transB[tj])/2);
-        if(yr >= startYear && yr < endYear){
+        if(yr >= startYear && yr < endYear && yr - startYear < fA.length){
           var idx = yr - startYear;
           // 取交脱后2年的均值作为"新大运方向"
           var afterA=0, afterB=0, cnt=0;
@@ -646,7 +647,8 @@ function calcSynastry(chartA, chartB){
     if(doomCount>0){
       var doomYears = transitionPoints.filter(function(t){return t.polarity==='doom'}).map(function(t){return t.year+'年'}).join('、');
       warnings.push({level:'alert',text:'[双凶共振] '+doomYears+'前后，双方同时切入凶运大运。共振放大效应下，家庭将承受双倍压力。强烈建议：提前储备经济缓冲、避免同时冒险决策、必要时引入第三方调解'});
-    } else if(divergeCount>0){
+    }
+    if(divergeCount>0){
       var dvYears = transitionPoints.filter(function(t){return t.polarity==='diverge'}).map(function(t){return t.year+'年'}).join('、');
       warnings.push({level:'warn',text:'[交脱期预警] '+dvYears+'前后，双方同时换运却走向相反（一方转好、一方转差），是关系转折的窗口期。建议提前做好心理准备与沟通铺垫'});
     }
@@ -675,7 +677,8 @@ function calcSynastry(chartA, chartB){
   if(frictionIndex>0) nashAdvice.push('夫妻宫自刑摩擦指数 F='+frictionIndex.toFixed(2)+'：建议建立固定深度沟通机制（每周一次无手机晚餐），将内部熵增转化为相互理解');
   if(doomCount>0){
     nashAdvice.push('检测到 '+doomCount+' 个双凶共振点：在共振年前 1-2 年开始储备（经济缓冲、情感账户），共振年内严禁双方同时做高风险决策（辞职、投资、搬迁）');
-  } else if(divergeCount>0){
+  }
+  if(divergeCount>0){
     nashAdvice.push('检测到 '+divergeCount+' 个一吉一凶的换运点：转好的一方多分担、转差的一方多被体谅，换运前后避免同时做出重大人生决策');
   }
   // 估算：若双方按建议补位，能量、人格、六亲三维的负分各收回一部分（40%/40%/30%），按总分公式折算，且不超过 100 分
@@ -740,14 +743,14 @@ function renderSynastryResult(chartA, chartB, result){
   html += '<div style="text-align:center;padding:12px;background:rgba(41,128,185,0.05);border-radius:8px;border:1px solid rgba(41,128,185,0.15)">';
   html += '<div style="font-size:.78em;color:#2980b9;font-weight:600">&#9794; '+nameA+'</div>';
   html += '<div style="font-size:1.2em;font-weight:700;margin:4px 0">'+baziA+'</div>';
-  html += '<div style="font-size:.82em;color:var(--sub)">'+TG[pA.dayMaster]+WX[chartA.pillars.dayMasterWx]+'日主 · r*='+chartA.strength.r.toFixed(3)+'('+chartA.strength.name+')</div>';
+  html += '<div style="font-size:.82em;color:var(--sub)">'+TG[pA.dayMaster]+WX[chartA.pillars.dayMasterWx]+(chartA.pillars.dayMasterWxOrig!==undefined&&chartA.pillars.dayMasterWxOrig!==chartA.pillars.dayMasterWx?'(合化，本为'+WX[chartA.pillars.dayMasterWxOrig]+')':'')+'日主 · r*='+chartA.strength.r.toFixed(3)+'('+chartA.strength.name+')</div>';
   html += '<div style="font-size:.78em;color:var(--sub)">用神: '+WX[chartA.usefulGod.candidates[0].w]+'</div>';
   html += '</div>';
   html += '<div style="font-size:1.5em;font-weight:800;color:#e84393">VS</div>';
   html += '<div style="text-align:center;padding:12px;background:rgba(232,67,147,0.05);border-radius:8px;border:1px solid rgba(232,67,147,0.15)">';
   html += '<div style="font-size:.78em;color:#e84393;font-weight:600">&#9792; '+nameB+'</div>';
   html += '<div style="font-size:1.2em;font-weight:700;margin:4px 0">'+baziB+'</div>';
-  html += '<div style="font-size:.82em;color:var(--sub)">'+TG[pB.dayMaster]+WX[chartB.pillars.dayMasterWx]+'日主 · r*='+chartB.strength.r.toFixed(3)+'('+chartB.strength.name+')</div>';
+  html += '<div style="font-size:.82em;color:var(--sub)">'+TG[pB.dayMaster]+WX[chartB.pillars.dayMasterWx]+(chartB.pillars.dayMasterWxOrig!==undefined&&chartB.pillars.dayMasterWxOrig!==chartB.pillars.dayMasterWx?'(合化，本为'+WX[chartB.pillars.dayMasterWxOrig]+')':'')+'日主 · r*='+chartB.strength.r.toFixed(3)+'('+chartB.strength.name+')</div>';
   html += '<div style="font-size:.78em;color:var(--sub)">用神: '+WX[chartB.usefulGod.candidates[0].w]+'</div>';
   html += '</div>';
   html += '</div>';
@@ -873,7 +876,7 @@ function drawSynastryChart(hoverIdx){
   var cW = W-M.l-M.r, cH = H-M.t-M.b;
   _synCS.M=M; _synCS.cW=cW; _synCS.n=n;
 
-  function xS(i){ return M.l + (i/(n-1))*cW; }
+  function xS(i){ return M.l + (n>1 ? i/(n-1) : 0.5)*cW; }
   function yS(v){ return M.t + (1 - (v+fMax)/(2*fMax)) * cH; }
   var y0 = yS(0);
 
@@ -1123,7 +1126,7 @@ function showSynTooltip(e, idx, canvasRect){
   var dyA = d.daYunA ? findDY(d.daYunA, yr) : '';
   var dyB = d.daYunB ? findDY(d.daYunB, yr) : '';
 
-  var fJudge = function(v){ return v>=1.2?'大吉':v>=0.6?'吉':v>=0?'平':v>=-0.6?'小凶':v>=-1.2?'凶':'大凶'; };
+  var fJudge = function(v){ return v>1.1?'大吉':v>0.45?'吉':v>-0.45?'平':v>-1.1?'凶':'大凶'; }; // 与流年表判定阈值一致（§7.4）
   var fColor = function(v){ return v>=0?'#2ecc71':'#e74c3c'; };
 
   var html = '<div class="tt-year">'+yr+'年 · 流年'+flowGZ+'</div>';
@@ -1190,7 +1193,7 @@ function runSynastry(){
   var Dm = parseInt(document.getElementById('syn-day-m').value);
   var hhm = parseInt(document.getElementById('syn-hh-m').value)||0;
   var mmm = parseInt(document.getElementById('syn-mm-m').value)||0;
-  var lonm = parseFloat(document.getElementById('syn-lon-m').value)||116.4;
+  var lonm = parseFloat(document.getElementById('syn-lon-m').value)||120;
   var hm = hourMinToBranch(hhm, mmm);
 
   var Yf = parseInt(document.getElementById('syn-year-f').value);
@@ -1198,7 +1201,7 @@ function runSynastry(){
   var Df = parseInt(document.getElementById('syn-day-f').value);
   var hhf = parseInt(document.getElementById('syn-hh-f').value)||0;
   var mmf = parseInt(document.getElementById('syn-mm-f').value)||0;
-  var lonf = parseFloat(document.getElementById('syn-lon-f').value)||116.4;
+  var lonf = parseFloat(document.getElementById('syn-lon-f').value)||120;
   var hf = hourMinToBranch(hhf, mmf);
 
   if(!Ym||!Mm||!Dm||!Yf||!Mf||!Df){ alert('请填写完整的出生信息'); return; }
@@ -1231,7 +1234,7 @@ function runSynastry(){
 }
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-07</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

@@ -381,7 +381,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261205e"></script>
+<script src="bazi-core.js?v=20261207"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -406,6 +406,7 @@ function updateCityList(){
   var prov = document.getElementById('inp-province').value;
   var citySelect = document.getElementById('inp-city');
   citySelect.innerHTML = '<option value="">选择城市</option>';
+  document.getElementById('inp-lon').value = 120;
   if(prov && PROVINCE_CITY[prov]){
     PROVINCE_CITY[prov].forEach(function(c){
       var opt = document.createElement('option');
@@ -421,7 +422,7 @@ function updateCityList(){
 }
 function updateLonFromCity(){
   var v = document.getElementById('inp-city').value;
-  if(v) document.getElementById('inp-lon').value = v;
+  document.getElementById('inp-lon').value = v || 120;
 }
 
 // ── 农历月份/日期联动 ──
@@ -506,7 +507,7 @@ function previewBaziDate(){
   if(!yGZ || !mGZ || !dGZ || !hGZ){ el.textContent=''; return; }
   var matches = findDateFromBazi(yGZ, mGZ, dGZ, hGZ);
   if(matches.length > 0){
-    var parts = matches.map(function(m){ return m.year+'年'+m.month+'月'+m.day+'日 '+m.hour+'时'; });
+    var parts = matches.map(function(m){ return m.year+'年'+m.month+'月'+m.day+'日 '+m.hour+':'+(m.minute<10?'0':'')+m.minute; });
     el.textContent = '匹配公历：' + parts.join('、');
     el.style.color = '#2d8a4e';
   } else {
@@ -620,7 +621,7 @@ window.addEventListener('DOMContentLoaded', function(){
 
 </script>
 <footer class="lp-foot">
-  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-05</div>
+  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-07</div>
   <div>基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模 · <a href="中华命理学的形式化分析.html">中华命理学的形式化分析</a></div>
   <div class="disc">命理推演属传统文化研究与娱乐参考，不构成投资、就业、医疗或任何重大决策建议。</div>
 </footer>
