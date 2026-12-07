@@ -778,7 +778,7 @@ function renderDaYunTimeline(daYun, pillars){
 function renderFlowYearTable(pillars, daYun, strength, usefulGod, gammaVec, birthYear, daYunSignals, pattern){
   // 格局派对照列：格局不清时不显示
   var showGeju = !!(pattern && pattern.status !== '不清' && pattern.xiangSS);
-  var html = '<div style="overflow-x:auto"><table id="flow-year-table"><tr><th>年份</th><th>年龄</th><th>大运</th><th>流年</th><th>流年十神</th><th>综合系数</th><th>判定</th>'+(showGeju?'<th title="《子平真诠》格局派对本年的看法，只作对照，不计分">格局派</th>':'')+'<th>流月</th></tr>';
+  var html = '<div style="overflow-x:auto"><table id="flow-year-table"><tr><th>年份</th><th>年龄</th><th>大运</th><th>流年</th><th>流年十神</th><th>综合系数</th><th title="本系统的扶抑派用神计算，所有分数以此为准">判定（扶抑派）</th>'+(showGeju?'<th title="《子平真诠》格局派对本年的看法，只作对照，不计分">格局派</th>':'')+'<th>流月</th></tr>';
   window._flowColspan = showGeju ? 9 : 8;
   var nowYr = new Date().getFullYear(), divAll = 0, divNext = [];
   var yr0 = daYun.periods[0].yr0;
@@ -843,7 +843,7 @@ function renderFlowYearTable(pillars, daYun, strength, usefulGod, gammaVec, birt
   }
   html += '</table></div>';
   if (showGeju) {
-    html = '<p class="note" style="font-size:.82em;margin:6px 0 8px">⚖️ <strong>两派对照</strong>：「判定」按本系统的扶抑派用神计算；「格局派」一列是《子平真诠》的看法（相神、救神到为喜，破格之神到为忌，大运按半分计入），只作对照，不计分。'
+    html = '<p class="note" style="font-size:.82em;margin:6px 0 8px">⚖️ <strong>两派对照</strong>：「判定（扶抑派）」按本系统的扶抑派用神计算；旁边「格局派」一列是《子平真诠》的看法（相神、救神到为喜，破格之神到为忌，大运按半分计入），只作对照，不计分。'
       + (divAll ? '两派判断相反（一方吉、一方忌）的年份共 <strong>'+divAll+'</strong> 个，标 ⚠'+(divNext.length ? '；今后十年内：'+divNext.join('、') : '') + '。' : '本命两派在逐年吉凶上没有正面相反的年份。')
       + '鼠标停在格局派一格上可看依据。</p>' + html;
   }
