@@ -634,6 +634,55 @@ function drawChart(){
 // §11 UI RENDERING
 // ══════════════════════════════════════
 
+// 用神方法学对照：扶抑 / 调候 / 格局 / 真神 各法首选，与最终取用比较。
+// 一页速览的"多法分歧"标记与 5e 面板共用此函数，保证两处结论一致。
+function usefulGodMethods(pillars, strength, usefulGod, temp){
+  var dmWx = pillars.dayMasterWx;
+  var wYinL = (dmWx + 4) % 5;
+  var wShiShangL = (dmWx + 1) % 5;
+  var wGuanShaL = (dmWx + 3) % 5;
+  var wBiL = dmWx;
+  var methods = [];
+  // 扶抑法
+  var r = strength.r;
+  var fuRec, fuDesc;
+  // 阈值与 selectUsefulGod / 九级标度一致：<0.45 弱，0.45–0.55 中和，>0.55 强
+  var rName = strengthName(r);
+  if (r < 0.35){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 印生扶为主、比劫帮扶为辅'; }
+  else if (r < 0.45){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 印比兼取'; }
+  else if (r <= 0.55){ fuRec = [wShiShangL, wYinL]; fuDesc = 'r*='+r.toFixed(2)+' 中和 → 食伤为主、印为辅'; }
+  else if (r <= 0.85){ fuRec = [wGuanShaL, wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 官杀克制 / 食伤泄秀'; }
+  else { fuRec = [wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' 极强 → 顺势泄秀'; }
+  methods.push({label:'扶抑法', recs:fuRec, desc:fuDesc, color:'#2e6bc5'});
+
+  // 调候法
+  if (usefulGod.tiaohouWx !== undefined && usefulGod.tiaohouWx >= 0){
+    methods.push({label:'调候法', recs:[usefulGod.tiaohouWx], desc:(usefulGod.tiaohouNote||'')+'（H='+(temp&&temp.H!==undefined?temp.H:'?')+'）', color:'#d94f4f'});
+  }
+
+  // 格局法
+  if (usefulGod.specialPattern){
+    var gjRec = [], gjDesc = usefulGod.specialPattern;
+    if (usefulGod.xieXiuData){ gjRec = [usefulGod.xieXiuData.biW, usefulGod.xieXiuData.xieWx]; gjDesc = '泄秀格局 → 比劫护秀 / 食伤为秀'; }
+    else if (usefulGod.primary !== undefined && usefulGod.primary !== null){ gjRec = [usefulGod.primary]; if (usefulGod.secondary !== undefined && usefulGod.secondary !== null && usefulGod.secondary !== usefulGod.primary) gjRec.push(usefulGod.secondary); }
+    if (gjRec.length) methods.push({label:'格局法', recs:gjRec, desc:gjDesc, color:'#7c3aed'});
+  }
+
+  // 真假神（仅当有真神候选）
+  var trueCands = (usefulGod.candidates||[]).filter(function(c){return c.isTrue;});
+  if (trueCands.length > 0){
+    methods.push({label:'真神法', recs:trueCands.map(function(c){return c.w;}), desc:(usefulGod.zhenJiaSummary&&usefulGod.zhenJiaSummary.verdict)||'真神得用', color:'#10b981'});
+  }
+
+  // 最终结论
+  var finalWx = usefulGod.candidates[0].w;
+  methods.push({label:'最终取用', recs:[finalWx], desc:usefulGod.candidates[0].name+' (p='+usefulGod.candidates[0].p.toFixed(2)+')', color:'var(--accent2)', isFinal:true});
+
+  // 分歧：任一方法的首选与最终取用不同（各法彼此一致但都不同于最终取用，也算分歧）
+  var diverge = methods.some(function(m){ return !m.isFinal && m.recs[0] !== finalWx; });
+  return { methods: methods, finalWx: finalWx, diverge: diverge };
+}
+
 function renderPillars(pillars){
   var html = '<div class="pillar-row">';
   var labels = ['年柱','月柱','日柱','时柱'];
@@ -941,7 +990,6 @@ function runCalculation(){
 
   // ── 首页摘要：给非专业用户一页可读的核心结论 ──
   (function renderSummary(){
-    var dmWx = pillars.dayMasterWx;
     var r = strength.r;
     // 与九级标度（定义 5.5，STRENGTH_SCALE）同一口径
     var strengthLabel = (r<0.15 && !strength.hasRoot)?'极弱·从格倾向':(r<0.15)?'极弱·有根不从':r>0.85?'极强·专旺':strengthName(r);
@@ -974,14 +1022,8 @@ function runCalculation(){
     }
     var curDYTone = curDYFavorable === true ? {text:'助力运', color:'#10b981'} : curDYFavorable === false ? {text:'压力运', color:'#d94f4f'} : {text:'中性运', color:'#64748b'};
 
-    // 方法学分歧检测
-    var methodWxs = [];
-    if (r < 0.45){ methodWxs.push((dmWx+4)%5); }
-    else if (r > 0.55){ methodWxs.push((dmWx+1)%5); }
-    if (usefulGod.tiaohouWx !== undefined && usefulGod.tiaohouWx >= 0) methodWxs.push(usefulGod.tiaohouWx);
-    var uniqMethod = {};
-    methodWxs.forEach(function(w){ if (w!==useGod.w) uniqMethod[w]=true; });
-    var hasDivergence = Object.keys(uniqMethod).length > 0;
+    // 方法学分歧检测（与 5e 面板同一判定）
+    var hasDivergence = usefulGodMethods(pillars, strength, usefulGod, temp).diverge;
 
     // 格局速读
     var patternText = usefulGod.specialPattern || pattern.label;
@@ -2109,59 +2151,15 @@ function runCalculation(){
 
   // ── 方法学分歧透视面板：把"扶抑/调候/格局/真神/最终"各法推荐并列展示 ──
   (function renderMethodDivergence(){
-    var dmWx = pillars.dayMasterWx;
-    var wYinL = (dmWx + 4) % 5;
-    var wShiShangL = (dmWx + 1) % 5;
-    var wGuanShaL = (dmWx + 3) % 5;
-    var wBiL = dmWx;
     var wxColor = ['#2d8a4e','#d94f4f','#b7892e','#6aa0c8','#2e6bc5'];
     function wxChip(wx, label){
       return '<span style="display:inline-block;padding:2px 8px;border-radius:10px;background:'+wxColor[wx]+'1a;color:'+wxColor[wx]+';font-weight:700;font-size:.9em">'+WX[wx]+(label?' '+label:'')+'</span>';
     }
-    var methods = [];
-    // 扶抑法
-    var r = strength.r;
-    var fuRec, fuDesc;
-    // 阈值与 selectUsefulGod / 九级标度一致：<0.45 弱，0.45–0.55 中和，>0.55 强
-    var rName = strengthName(r);
-    if (r < 0.35){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 印生扶为主、比劫帮扶为辅'; }
-    else if (r < 0.45){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 印比兼取'; }
-    else if (r <= 0.55){ fuRec = [wShiShangL, wYinL]; fuDesc = 'r*='+r.toFixed(2)+' 中和 → 食伤为主、印为辅'; }
-    else if (r <= 0.85){ fuRec = [wGuanShaL, wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 官杀克制 / 食伤泄秀'; }
-    else { fuRec = [wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' 极强 → 顺势泄秀'; }
-    methods.push({label:'扶抑法', recs:fuRec, desc:fuDesc, color:'#2e6bc5'});
-
-    // 调候法
-    if (usefulGod.tiaohouWx !== undefined && usefulGod.tiaohouWx >= 0){
-      methods.push({label:'调候法', recs:[usefulGod.tiaohouWx], desc:(usefulGod.tiaohouNote||'')+'（H='+(temp&&temp.H!==undefined?temp.H:'?')+'）', color:'#d94f4f'});
-    }
-
-    // 格局法
-    if (usefulGod.specialPattern){
-      var gjRec = [], gjDesc = usefulGod.specialPattern;
-      if (usefulGod.xieXiuData){ gjRec = [usefulGod.xieXiuData.biW, usefulGod.xieXiuData.xieWx]; gjDesc = '泄秀格局 → 比劫护秀 / 食伤为秀'; }
-      else if (usefulGod.primary !== undefined && usefulGod.primary !== null){ gjRec = [usefulGod.primary]; if (usefulGod.secondary !== undefined && usefulGod.secondary !== null && usefulGod.secondary !== usefulGod.primary) gjRec.push(usefulGod.secondary); }
-      if (gjRec.length) methods.push({label:'格局法', recs:gjRec, desc:gjDesc, color:'#7c3aed'});
-    }
-
-    // 真假神（仅当有真神候选）
-    var trueCands = (usefulGod.candidates||[]).filter(function(c){return c.isTrue;});
-    if (trueCands.length > 0){
-      methods.push({label:'真神法', recs:trueCands.map(function(c){return c.w;}), desc:(usefulGod.zhenJiaSummary&&usefulGod.zhenJiaSummary.verdict)||'真神得用', color:'#10b981'});
-    }
-
-    // 最终结论
-    var finalWx = usefulGod.candidates[0].w;
-    methods.push({label:'最终取用', recs:[finalWx], desc:usefulGod.candidates[0].name+' (p='+usefulGod.candidates[0].p.toFixed(2)+')', color:'var(--accent2)', isFinal:true});
-
-    // 分歧检测：主推（每法首选）是否一致
-    var primaries = methods.filter(function(m){return !m.isFinal;}).map(function(m){return m.recs[0];});
-    var uniquePri = {};
-    primaries.forEach(function(p){uniquePri[p]=true;});
-    var diverge = Object.keys(uniquePri).length > 1;
+    var mr = usefulGodMethods(pillars, strength, usefulGod, temp);
+    var methods = mr.methods, finalWx = mr.finalWx, diverge = mr.diverge;
 
     var boxColor = diverge ? '#f59e0b' : '#10b981';
-    var headerText = diverge ? '⚠️ 多法分歧 — 以下各法建议不同，最终按格局保护/真神优先级取' + WX[finalWx] : '✅ 多法一致 — 各法首选收敛到 ' + WX[finalWx];
+    var headerText = diverge ? '⚠️ 多法分歧 — 各法首选与最终取用不完全一致，最终按格局保护/真神优先级取' + WX[finalWx] : '✅ 多法一致 — 各法首选收敛到 ' + WX[finalWx];
 
     html += '<div style="margin-bottom:12px;padding:10px 12px;background:'+boxColor+'0d;border-left:3px solid '+boxColor+';border-radius:6px">';
     html += '<p style="margin:0 0 8px;font-weight:600;color:'+boxColor+';font-size:.95em">'+headerText+'</p>';
