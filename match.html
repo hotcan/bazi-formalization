@@ -199,7 +199,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
 </section>
 
 <!-- Shared Core Engine -->
-<script src="bazi-core.js?v=20261207j"></script>
+<script src="bazi-core.js?v=20261207k"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -581,7 +581,7 @@ function calcSynastry(chartA, chartB){
 
   var timeScore = Math.max(-20, Math.min(20, pearson*20 + volPenalty));
   var syncLabel = pearson>0.5?'高度同步（同甘共苦）':(pearson>0?'基本同步':(pearson>-0.3?'节奏不同':'严重错位（一吉一凶）'));
-  var timeDesc = '皮尔逊相关系数 r = '+pearson.toFixed(3)+' <span class="info-tip"><i class="info-icon">?</i><span class="info-bubble"><b>皮尔逊相关系数 (Pearson r)</b><br>衡量两人大运曲线的同步程度，取值 -1 到 +1。<br><b>r &gt; 0.5</b>：高度同步<br><b>0 &lt; r &lt; 0.5</b>：基本同步<br><b>-0.3 &lt; r &lt; 0</b>：节奏不同<br><b>r &lt; -0.3</b>：严重错位</span></span>。'+syncLabel+'。';
+  var timeDesc = '皮尔逊相关系数 r = '+(Math.abs(pearson)<0.0005?'0.000':pearson.toFixed(3))+' <span class="info-tip"><i class="info-icon">?</i><span class="info-bubble"><b>皮尔逊相关系数 (Pearson r)</b><br>衡量两人大运曲线的同步程度，取值 -1 到 +1。<br><b>r &gt; 0.5</b>：高度同步<br><b>0 &lt; r &lt; 0.5</b>：基本同步<br><b>-0.3 &lt; r &lt; 0</b>：节奏不同<br><b>r &lt; -0.3</b>：严重错位</span></span>。'+syncLabel+'。';
   if(clashYears.length>0){
     var cyList = clashYears.slice(0,5).map(function(c){ return c.year+'年'; }).join('、');
     timeDesc += '<br>&#9888; 检测到 <b>'+clashYears.length+'</b> 个争吵高危年'+(clashYears.length<=5?'('+cyList+')':'');
@@ -850,7 +850,7 @@ function drawSynastryChart(hoverIdx){
   g.fillStyle='#2c3e50';
   g.fillText('大运共振曲线 · 30年运势对照', W/2, 22);
   g.font='11px "Noto Serif SC",serif'; g.fillStyle='#95a5a6';
-  g.fillText(d.nameA+' vs '+d.nameB+' · Pearson r = '+d.pearson.toFixed(3), W/2, 38);
+  g.fillText(d.nameA+' vs '+d.nameB+' · Pearson r = '+(Math.abs(d.pearson)<0.0005?'0.000':d.pearson.toFixed(3)), W/2, 38);
 
   // ── Grid lines ──
   g.strokeStyle='#ecf0f1'; g.lineWidth=0.5;

@@ -471,6 +471,16 @@ function strengthName(r) {
   return '极弱';
 }
 
+// 特殊格局类别：'cong' 从格类 / 'zhuan' 专旺 / 'other' 两神成象、相战等 / null 常规
+// 注意"从革格"是金之专旺，不属从格
+var ZHUAN_WANG_NAMES = ['曲直格', '炎上格', '稼穑格', '从革格', '润下格'];
+function specialPatternKind(sp) {
+  if (!sp) return null;
+  if (ZHUAN_WANG_NAMES.indexOf(sp) >= 0) return 'zhuan';
+  if (/^从.*格$/.test(sp)) return 'cong';
+  return 'other';
+}
+
 // ══════════════════════════════════════
 // §2 ASTRONOMICAL CALCULATIONS
 // ══════════════════════════════════════
@@ -2253,7 +2263,7 @@ function determinePattern(pillars, t0, rels, strength) {
   // ── 二、成败救应 ──
   var st = null; // 'broken' | 'rescued'
   var bad = function (who, why, rescueSet, rescueName) {
-    res.breaker.push(who);
+    if (who) res.breaker.push(who);
     var ok = rescueSet && hasF(rescueSet);
     if (ok) res.rescue.push(rescueName);
     res.reasons.push(why + (rescueName ? (ok ? '，得' : '，无') + rescueName + '为救' : ''));
@@ -2297,13 +2307,14 @@ function determinePattern(pillars, t0, rels, strength) {
     else bad('', '阳刃无官杀制伏');
   } else { // 建禄格 / 月劫格：取透出之财官杀食伤为用
     if (hasF(GUAN)) {
-      if (has(CAI) || has(YIN)) res.xiang.push('官' + (has(CAI) ? '、财' : '、印'));
+      var guanXiang = (hasF(CAI) ? '、财' : '') + (hasF(YIN) ? '、印' : '');
+      if (guanXiang) res.xiang.push('官' + guanXiang);
       else res.reasons.push('禄劫用官而无财印相随');
       if (has(SHANG)) bad('伤官', '用官逢伤', YIN, '印');
     } else if (hasF(SHA)) {
       if (!xiang(SHI_SHANG, '杀、食伤制')) bad('七杀', '禄劫用杀而无制');
     } else if (hasF(CAI)) {
-      if (has(SHI_SHANG)) res.xiang.push('财、食伤'); else res.reasons.push('用财而无食伤相生，比劫分夺');
+      if (hasF(SHI_SHANG)) res.xiang.push('财、食伤'); else res.reasons.push('用财而无食伤相生，比劫分夺');
     } else if (hasF(SHI_SHANG)) {
       res.xiang.push('食伤');
     } else bad('', '禄劫无财官食伤可用');
@@ -2322,7 +2333,8 @@ function determinePattern(pillars, t0, rels, strength) {
 
   // 有力：格神须通根；财官杀食伤之格，日主须有根或有印生扶
   var weak = [];
-  if (!rooted(tgWx(res.stem))) weak.push('格神' + TG[res.stem] + '无根');
+  // 建禄、阳刃、月劫以月令禄刃本身为根（如戊生巳月，戊为巳之余气），不再另查格神之根
+  if (!res.special && !rooted(tgWx(res.stem))) weak.push('格神' + TG[res.stem] + '无根');
   if (needBody && !strength.hasRoot && !hasF(YIN)) weak.push('日主无根，身不能任');
 
   if (st === 'broken') res.status = '败';
@@ -2456,7 +2468,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   } else if (r > 0.85 && zhuanOK) {
     // 专旺格: 顺势泄秀 (定义5.15)
     // 《滴天髓》："独象喜行财地，而财神要旺"
-    var wangNames = ['曲直格', '炎上格', '稼穑格', '从革格', '润下格'];
+    var wangNames = ZHUAN_WANG_NAMES;
     result.specialPattern = wangNames[w0];
     result.primary = wShiShang; // 食伤泄秀
     result.secondary = wYin; // 或印星顺势

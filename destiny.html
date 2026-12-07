@@ -164,7 +164,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207j"></script>
+<script src="bazi-core.js?v=20261207k"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -652,7 +652,8 @@ function usefulGodMethods(pillars, strength, usefulGod, temp){
   else if (r < 0.45){ fuRec = [wYinL, wBiL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 印比兼取'; }
   else if (r <= 0.55){ fuRec = [wShiShangL, wYinL]; fuDesc = 'r*='+r.toFixed(2)+' 中和 → 食伤为主、印为辅'; }
   else if (r <= 0.85){ fuRec = [wGuanShaL, wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' '+rName+' → 官杀克制 / 食伤泄秀'; }
-  else { fuRec = [wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' 极强 → 顺势泄秀'; }
+  else if (specialPatternKind(usefulGod.specialPattern) === 'zhuan'){ fuRec = [wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' 极强·专旺 → 顺势泄秀'; }
+  else { fuRec = [wGuanShaL, wShiShangL]; fuDesc = 'r*='+r.toFixed(2)+' 极强（未成专旺）→ 官杀克制 / 食伤泄秀'; }
   methods.push({label:'扶抑法', recs:fuRec, desc:fuDesc, color:'#2e6bc5'});
 
   // 调候法
@@ -992,7 +993,8 @@ function runCalculation(){
   (function renderSummary(){
     var r = strength.r;
     // 与九级标度（定义 5.5，STRENGTH_SCALE）同一口径
-    var strengthLabel = (r<0.15 && !strength.hasRoot)?'极弱·从格倾向':(r<0.15)?'极弱·有根不从':r>0.85?'极强·专旺':strengthName(r);
+    var spKind = specialPatternKind(usefulGod.specialPattern);
+    var strengthLabel = spKind==='cong'?'极弱·从格':(r<0.15 && strength.hasRoot)?'极弱·有根不从':(r<0.15)?'极弱·不入从格':spKind==='zhuan'?'极强·专旺':strengthName(r);
     var strengthColor = r<0.35?'#d94f4f':r<0.45?'#d97706':r<=0.55?'#10b981':r<=0.85?'#2563eb':'#7c3aed';
     var useGod = usefulGod.candidates[0];
     var useGodName = WX[useGod.w];
@@ -1566,7 +1568,7 @@ function runCalculation(){
   html += '<div style="font-size:.88em;color:var(--accent2);margin-bottom:6px">▸ 九级强弱标度参考（定义 5.5）</div>';
   html += '<table style="font-size:.85em"><tr><th>等级</th><th>r* 范围</th><th>命理含义</th></tr>';
   var scaleRows = [
-    ['极强','r &gt; 0.85','专旺格，顺势泄秀'],
+    ['极强','r &gt; 0.85','结构合者成专旺格、顺势泄秀；否则按身强论'],
     ['很强','0.75 &lt; r ≤ 0.85','宜官杀克制或食伤泄秀'],
     ['强','0.65 &lt; r ≤ 0.75','宜抑宜泄'],
     ['稍强','0.55 &lt; r ≤ 0.65','略强，取用灵活'],
@@ -1574,7 +1576,7 @@ function runCalculation(){
     ['稍弱','0.35 ≤ r &lt; 0.45','略弱，宜扶宜助'],
     ['弱','0.25 ≤ r &lt; 0.35','宜印星生扶或比劫帮扶'],
     ['很弱','0.15 ≤ r &lt; 0.25','急需扶助'],
-    ['极弱','r &lt; 0.15','从格，弃命从势']
+    ['极弱','r &lt; 0.15','无根且结构合者从格、弃命从势；否则按身弱论']
   ];
   for(var si=0;si<scaleRows.length;si++){
     var isActive = strength.name === scaleRows[si][0];
@@ -1957,9 +1959,10 @@ function runCalculation(){
       // 有根不从 — 传统命理铁律
       var rootDesc = (strength.rootInfo && strength.rootInfo.length > 0) ? strength.rootInfo.join('、') : '某地支';
       reasonHtml = '<strong style="color:var(--purple)">有根不从</strong>（r* = '+rVal.toFixed(3)+' 虽达"极弱"阈值，但日主通根于 '+rootDesc+'，按传统命理"从格必须无根"铁律，按身弱扶抑论，非从格）';
-    } else if (rVal > 0.85 && !usefulGod.specialPattern) {
-      // 理论上 r*>0.85 应进专旺，如果没进说明逻辑有异常
-      reasonHtml = '<strong>常规格局</strong>（r* 极强但未触发专旺判定）';
+    } else if (rVal < 0.15) {
+      reasonHtml = '<strong style="color:var(--purple)">不入从格</strong>（r* = '+rVal.toFixed(3)+' 极弱且无根，但从格还须结构相符：年月时干不见印比、无印星之根、月令为食伤财官杀之地、异党最旺。本盘不全满足，按身弱扶抑论）';
+    } else if (rVal > 0.85) {
+      reasonHtml = '<strong>不入专旺</strong>（r* = '+rVal.toFixed(3)+' 极强，但专旺还须结构相符：日主得令、成方局或八字本气三位以上同行、不见官杀。本盘不全满足，按身强扶抑论）';
     } else {
       reasonHtml = '<strong>常规格局</strong>（r* 在 0.15~0.85 区间内，按扶抑用神论，无通关/泄秀等特殊格局）';
     }
@@ -2178,7 +2181,8 @@ function runCalculation(){
   var primaryGod = usefulGod.candidates[0];
   var secondaryGod = usefulGod.candidates.length>1 ? usefulGod.candidates[1] : null;
   html += '<div class="detail-box" style="text-align:center;border-left:4px solid var(--accent2)">';
-  var strengthLabel = (strength.r<0.15 && !strength.hasRoot)?'极弱(从格)':(strength.r<0.15 && strength.hasRoot)?'极弱(有根不从)':strength.r<0.45?'身弱':strength.r>0.85?'极强(专旺)':strength.r>0.55?'身强':'中和';
+  var spKind5 = specialPatternKind(usefulGod.specialPattern);
+  var strengthLabel = spKind5==='cong'?'极弱(从格)':(strength.r<0.15 && strength.hasRoot)?'极弱(有根不从)':strength.r<0.15?'极弱(不入从格)':strength.r<0.45?'身弱':spKind5==='zhuan'?'极强(专旺)':strength.r>0.85?'极强':strength.r>0.55?'身强':'中和';
   // 日主显示：合化时用原五行 + "(合化→X)" 标注；未合化直接显示
   var dmWxShow = (pillars.dayMasterWxOrig!==undefined) ? pillars.dayMasterWxOrig : pillars.dayMasterWx;
   var dmHuaNote = (pillars.dayMasterWxOrig!==undefined && pillars.dayMasterWxOrig!==pillars.dayMasterWx) ? ' <span style="color:var(--red)">(合化→'+WX[pillars.dayMasterWx]+')</span>' : '';

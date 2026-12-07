@@ -17,10 +17,16 @@ function chart(gz) { // '丁亥 庚戌 壬子 戊申'
   ['癸卯 戊午 癸丑 乙卯', '偏财格（败中有救·浊）', '癸比夺财，戊官制劫'],
   ['壬子 癸卯 戊申 己未', '正官格（不成格）', '日主无根，身不能任'],
   ['甲子 己巳 戊辰 壬子', '建禄格', '戊禄在巳'],
-  ['甲子 庚午 戊辰 壬子', '阳刃格', '戊刃在午']
+  ['甲子 庚午 戊辰 壬子', '阳刃格', '戊刃在午'],
+  ['壬寅 乙巳 戊子 壬子', '建禄格（成', '戊禄在巳：戊只是巳的余气，禄格以月令为根，不报格神无根']
 ].forEach(function (cs) {
   var p = chart(cs[0]).pattern;
   assert(p.label.indexOf(cs[1]) === 0, 'GA·' + cs[0] + ' 应为 ' + cs[1] + '（' + cs[2] + '）', { label: p.label, reasons: p.reasons });
+});
+
+// 特殊格局类别：从革格是金之专旺，不是从格
+[['从革格', 'zhuan'], ['炎上格', 'zhuan'], ['从财格', 'cong'], ['从势格', 'cong'], ['从格', 'cong'], ['木火通明', 'other'], [null, null]].forEach(function (x) {
+  assert(specialPatternKind(x[0]) === x[1], 'GA·specialPatternKind(' + x[0] + ') 应为 ' + x[1], specialPatternKind(x[0]));
 });
 
 // ============ GB. 结构不变量（抽样 6000 盘） ============
@@ -38,6 +44,11 @@ function chart(gz) { // '丁亥 庚戌 壬子 戊申'
     assert(good === (p.grade === '清' || p.grade === '浊'), 'GB2·只有成格/有救才分清浊', p);
     assert(p.status !== '救' || (p.grade === '浊' && p.rescue.length > 0), 'GB3·败中有救必有救神且为浊', p);
     assert((p.status === '不清') === (p.name === null), 'GB4·格局不清不立格名', p);
+    assert(!p.special || !p.reasons.some(function (r) { return /格神.*无根/.test(r); }), 'GB4b·禄刃格不报格神无根', p);
+    assert(p.breaker.indexOf('') < 0, 'GB4c·破格之神不含空串', p);
+    var spk = specialPatternKind(ug.specialPattern);
+    assert(spk !== 'cong' || (c.strength.r < 0.15 && !c.strength.hasRoot), 'GB4d·从格必极弱无根', ug.specialPattern);
+    assert(spk !== 'zhuan' || c.strength.r > 0.85, 'GB4e·专旺必极强', ug.specialPattern);
     assert(!good || p.xiang.length > 0, 'GB5·成格必有相神', p);
     assert(['比肩格', '劫财格'].indexOf(p.name) < 0, 'GB6·不出现比肩格/劫财格', p);
     if (ug.specialPattern) sp++;
