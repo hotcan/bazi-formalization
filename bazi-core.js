@@ -1990,10 +1990,15 @@ function generateLifeEvents(pillars, dzEffects, strength, gender, hiddenPillars)
   }
 
   // ── 3. 日主合化变身 ──
+  // 化神与日主同五行（甲己化土之己、乙庚化金之庚）不算变身，只是合而助旺
   if (dzEffects.stemTransform && dzEffects.stemTransform[2]) {
-    events.push({
+    var dmWx0 = tgWx(t0), huaWx = dzEffects.stemTransform[2].targetWx;
+    events.push(huaWx === dmWx0 ? {
+      level: 'good', palace: '夫妻宫',
+      desc: '日主天干合化，化神与日主同为' + WX[huaWx] + '，本性不变、合而助旺。'
+    } : {
       level: 'alert', palace: '夫妻宫',
-      desc: '日主天干合化变身（' + WX[pillars.dayMasterWxOrig || tgWx(t0)] + '→' + WX[dzEffects.stemTransform[2].targetWx] + '），人生底色发生根本转变。'
+      desc: '日主天干合化变身（' + WX[dmWx0] + '→' + WX[huaWx] + '），人生底色发生根本转变。'
     });
   }
 
@@ -4185,7 +4190,9 @@ function analyzeChart(pillars, gender, Y) {
   pillars.dayMasterWxOrig = pillars.dayMasterWx;
   if (eff.stemTransform[2]) {
     pillars.dayMasterWx = eff.stemTransform[2].targetWx;
-    eff.modNotes.push('★ 日主合化变身：' + WX[pillars.dayMasterWxOrig] + '→' + WX[pillars.dayMasterWx] + '，后续分析以' + WX[pillars.dayMasterWx] + '为日主五行');
+    eff.modNotes.push(pillars.dayMasterWx === pillars.dayMasterWxOrig
+      ? '★ 日主合化：化神与日主同为' + WX[pillars.dayMasterWx] + '，日主五行不变，合而助旺'
+      : '★ 日主合化变身：' + WX[pillars.dayMasterWxOrig] + '→' + WX[pillars.dayMasterWx] + '，后续分析以' + WX[pillars.dayMasterWx] + '为日主五行');
   }
   // Step 3c: 暗合补完——增量叠加到 V，再重算月令修正（保留补完前快照供页面对照）
   var hp = calcHiddenPillars(pillars);
@@ -4524,16 +4531,19 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
   var clockTries = targetBranch === 0
     ? [[0, 30], [1, 30], [0, 15], [0, 45], [23, 30], [23, 45], [23, 15], [0, 30, 1], [0, 15, 1], [0, 45, 1]]
     : [[targetBranch * 2, 0], [targetBranch * 2 + 1, 0], [targetBranch * 2, 30], [targetBranch * 2 - 1, 30]];
-  // 逐分钟扫描窗口 [次日?, 起始分钟, 结束分钟]：时辰前后各放宽 1 小时，覆盖夏令时与均时差
-  var scanWindows = targetBranch === 0
-    ? [[0, 0, 120], [0, 22 * 60, 1439], [1, 0, 120]]
-    : [[0, Math.max(0, (targetBranch * 2 - 2) * 60), Math.min(1439, (targetBranch * 2 + 2) * 60)]];
   // 第三项为 1 表示试次日的钟表时间：夏令时下次日 00:xx 还原后落在当日 23:xx（晚子时，日柱仍为当日）
+  // 逐分钟扫描段 [起, 止]：以候选日 00:00 起算的分钟数（可为负或超过 1440，即前一日/次日的钟表时间）。
+  // 钟表时间 = 真太阳时 − 均时差（±17 分）+ 夏令时/战时时制（0 或 +60 分），故真太阳时时辰前放宽 20 分、后放宽 80 分。
+  // 子时分早子（当日 0 点）与晚子（当日 23 点，sameDay 下日柱仍为当日）两段。
+  var scanSpans = targetBranch === 0
+    ? [[-20, 60 + 80], [23 * 60 - 20, 24 * 60 + 80]]
+    : [[(targetBranch * 2 - 1) * 60 - 20, (targetBranch * 2 + 1) * 60 + 80]];
 
-  // 从年柱推算所有可能的公历年份（60年一轮）
+  // 从年柱推算所有可能的年柱年份（60年一轮）。年柱以立春为界，公历 1900 年 1 月至立春前属 1899 年（己亥），
+  // 所以从 1899 起搜；结果只保留公历 1900–2100 年内的日期
   var yearIdx = gzIdx(ys[0], ys[1]);
   var candidateYears = [];
-  for(var y = 1900; y <= 2100; y++){
+  for(var y = 1899; y <= 2100; y++){
     if(((y - 4) % 60 + 60) % 60 === yearIdx) candidateYears.push(y);
   }
 
@@ -4557,15 +4567,16 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
         if(tryClock(gd, th, tm)){ found = true; break; }
       }
       // 节气（或立春）恰在该时辰附近交接时，几个固定试探点可能都落在交接的另一侧：
-      // 若窗口首尾的年、月柱不同，说明交接点在窗口内，逐分钟扫描
+      // 扫描段不超过 4 小时，段内至多一次交节；首尾年、月柱相同即无交节（固定试探点已足够），否则逐分钟扫描
       if(!found){
-        for(var wi = 0; wi < scanWindows.length && !found; wi++){
-          var sw = scanWindows[wi], gw = sw[0] ? jdnToGregorian(jdn + 1) : g;
-          var pa = pillarsAt(gw, sw[1]), pb = pillarsAt(gw, sw[2]);
+        for(var si = 0; si < scanSpans.length && !found; si++){
+          var sp = scanSpans[si];
+          var pa = pillarsAtOffset(jdn, sp[0]), pb = pillarsAtOffset(jdn, sp[1]);
           if(!pa || !pb) continue;
           if(pa.stems[0]===pb.stems[0] && pa.branches[0]===pb.branches[0] && pa.stems[1]===pb.stems[1] && pa.branches[1]===pb.branches[1]) continue;
-          for(var mn = sw[1]; mn <= sw[2]; mn++){
-            if(tryClock(gw, Math.floor(mn / 60), mn % 60)){ found = true; break; }
+          for(var mn = sp[0]; mn <= sp[1] && !found; mn++){
+            var dOff = Math.floor(mn / 1440), mm = mn - dOff * 1440;
+            found = tryClock(jdnToGregorian(jdn + dOff), Math.floor(mm / 60), mm % 60);
           }
         }
       }
@@ -4573,11 +4584,16 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
   }
   return matches;
 
+  function pillarsAtOffset(jdn, mn){
+    var dOff = Math.floor(mn / 1440);
+    return pillarsAt(jdnToGregorian(jdn + dOff), mn - dOff * 1440);
+  }
   function pillarsAt(gd, mn){
     var th = Math.floor(mn / 60), tm = mn % 60;
     try { return calcPillars(gd.y, gd.m, gd.d, hourMinToBranch(th, tm), 120, th, tm, 'sameDay'); } catch(e){ return null; }
   }
   function tryClock(gd, th, tm){
+    if(gd.y < 1900 || gd.y > 2100) return false;
     var p = pillarsAt(gd, th * 60 + tm);
     if(p && p.stems[0]===ys[0] && p.branches[0]===ys[1] &&
        p.stems[1]===ms[0] && p.branches[1]===ms[1] &&
