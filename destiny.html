@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>命局分析 — 中华命理学计算系统</title>
 <style>
-:root{--bg:#f8f9fc;--card:#ffffff;--border:#e0e3ea;--text:#1a1a2e;--sub:#6b7280;--accent:#0b1120;--accent2:#0066ff;--red:#d94f4f;--green:#2d8a4e;--blue:#2e6bc5;--gold:#b8922e;--purple:#8e44ad;--metal:#7a7a7a}
+:root{--bg:#f8f9fc;--card:#ffffff;--border:#e0e3ea;--text:#1a1a2e;--sub:#6b7280;--accent:#0b1120;--accent2:#0066ff;--red:#d94f4f;--green:#2d8a4e;--blue:#2e6bc5;--gold:#b8922e;--purple:#8e44ad;--metal:#7a7a7a;--orange:#d97706;--fg:var(--text);--accent2-rgb:178,58,46}
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,"SF Pro Display","Helvetica Neue","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.7;min-height:100vh;overflow-x:hidden}
 h1{font-size:1.8em;text-align:center;margin:0 0 6px;color:var(--accent)}
@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207b"></script>
+<script src="bazi-core.js?v=20261207c"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -1275,17 +1275,18 @@ function runCalculation(){
 
   html += '<p class="note" style="margin:0 0 10px;font-size:.88em">时间口径：输入的出生时间按出生地当时的<strong>法定钟表时间</strong>理解（内地即北京时间，1986–1991 夏令时期间为夏令时钟表时间；港澳台按当地当时的法定时间，含夏令时与战时时制）。系统依次做夏令时还原 → 经度差 → 均时差，得到真太阳时后再定时支与日柱。</p>';
 
-  if(adj.dst && adj.dst.isDST && adj.dst.region){
+  if(adj.dst && adj.dst.region && (adj.dst.isDST || adj.dst.gap || adj.dst.ambiguous)){
     var sh = adj.dst.shiftMin, offM = adj.dst.offsetMin;
     var offTxt = 'UTC+' + Math.floor(offM/60) + ':' + ('0'+Math.round(offM%60)).slice(-2);
     var shTxt = Math.abs(sh) % 1 ? Math.abs(sh).toFixed(1) : String(Math.abs(sh));
     html += '<div class="detail-box" style="margin-bottom:14px;border-left:4px solid var(--red);background:#fff5f5">';
     html += '<h4 style="color:var(--red)">⚠ 当地法定时间还原（'+adj.dst.region+'）</h4>';
-    if(sh > 0) html += '<p>该出生时刻'+adj.dst.region+'实行 '+offTxt+'（夏令时或战时时制），钟表时间比东八区标准时间快 '+shTxt+' 分钟。</p>';
-    else html += '<p>当时'+adj.dst.region+'尚未实行标准时间，钟表时间为当地平时（'+offTxt+'），比东八区标准时间慢 '+shTxt+' 分钟。</p>';
+    if(adj.dst.lmt) html += '<p>当时'+adj.dst.region+'尚未实行标准时间，钟表时间为当地平时（'+offTxt+'），比东八区标准时间'+(sh>0?'快':'慢')+' '+shTxt+' 分钟。</p>';
+    else if(sh > 0) html += '<p>该出生时刻'+adj.dst.region+'实行 '+offTxt+'（夏令时或战时时制），钟表时间比东八区标准时间快 '+shTxt+' 分钟。</p>';
+    else if(sh === 0) html += '<p>该出生时刻'+adj.dst.region+'使用标准时间 '+offTxt+'。</p>';
     if(adj.dst.ambiguous) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨回时钟当晚出现两次，按第一次（仍在夏令时内）计算。</p>';
     if(adj.dst.gap) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨快时钟当晚被跳过，按拨快前的时制计算。</p>';
-    html += '<p>钟表时间 <strong>'+(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+'</strong> → 标准时间 <strong>'+(adj.dst.stdHH<10?'0':'')+adj.dst.stdHH+':'+(adj.dst.stdMM<10?'0':'')+adj.dst.stdMM+'</strong>（'+(sh>0?'−':'+')+shTxt+' 分钟）</p>';
+    if(sh !== 0) html += '<p>钟表时间 <strong>'+(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+'</strong> → 标准时间 <strong>'+(adj.dst.stdHH<10?'0':'')+adj.dst.stdHH+':'+(adj.dst.stdMM<10?'0':'')+adj.dst.stdMM+'</strong>（'+(sh>0?'−':'+')+shTxt+' 分钟）</p>';
     html += '</div>';
   } else if(adj.dst && adj.dst.isDST){
     html += '<div class="detail-box" style="margin-bottom:14px;border-left:4px solid var(--red);background:#fff5f5">';
@@ -1335,9 +1336,14 @@ function runCalculation(){
   html += '<div class="detail-grid">';
   var jdOffset = (pillars.jdDay !== undefined ? pillars.jdDay : pillars.jd) - pillars.jd;
   var jdOffsetNote = [];
+  var jdDateY = Y, jdDateM = M, jdDateD = D, jdDateNote = '';
+  if(adj.dst && adj.dst.isDST && (adj.dst.stdY!==Y || adj.dst.stdM!==M || adj.dst.stdD!==D)){
+    jdDateY = adj.dst.stdY; jdDateM = adj.dst.stdM; jdDateD = adj.dst.stdD;
+    jdDateNote = ' <span style="color:#8b5a2b">(钟表日期 '+Y+'/'+M+'/'+D+'，还原为标准时间后为'+(gregorianToJDN(jdDateY,jdDateM,jdDateD)<gregorianToJDN(Y,M,D)?'前一日':'次日')+')</span>';
+  }
   if(adj.dayShift) jdOffsetNote.push('真太阳时'+(adj.dayShift<0?'前一日':'次日'));
   if(adj.advanceDay) jdOffsetNote.push('子初换日');
-  html += '<div class="detail-box"><h4>儒略日号 JDN</h4><p class="big-val">'+pillars.jd+'</p><p>公历 '+Y+'/'+M+'/'+D+(jdOffsetNote.length?' <span style="color:#8b5a2b">(日柱按'+jdOffsetNote.join('、')+')</span>':'')+'</p>';
+  html += '<div class="detail-box"><h4>儒略日号 JDN</h4><p class="big-val">'+pillars.jd+'</p><p>公历 '+jdDateY+'/'+jdDateM+'/'+jdDateD+jdDateNote+(jdOffsetNote.length?' <span style="color:#8b5a2b">(日柱按'+jdOffsetNote.join('、')+')</span>':'')+'</p>';
   html += '<p class="formula" style="margin-top:6px">日柱序 n_日 = ('+(jdOffset?('JDN'+(jdOffset>0?'+':'')+jdOffset):'JDN')+' + 49) mod 60 = '+pillars.day.n+'</p></div>';
   html += '<div class="detail-box"><h4>立春年界</h4><p>排盘年份 = <strong>'+pillars.yearForPillar+'</strong></p>';
   html += '<p>干支序 n = ('+pillars.yearForPillar+' − 4) mod 60 = '+pillars.year.n+'</p>';
@@ -2502,7 +2508,7 @@ function runCalculation(){
     }
     // 气通力不足：节点质量提示
     if(sourceFlow.qualityNote){
-      var qnColor = sourceFlow.paperNodes && sourceFlow.paperNodes.length>0 ? 'var(--orange)' : (sourceFlow.mediumNodes && sourceFlow.mediumNodes.length>0 ? '#d97706' : 'var(--green)');
+      var qnColor = sourceFlow.paperNodes && sourceFlow.paperNodes.length>0 ? '#d94f4f' : (sourceFlow.mediumNodes && sourceFlow.mediumNodes.length>0 ? '#d97706' : '#2d8a4e'); // 须为 #rrggbb，后面拼 0d 作透明底
       var qnIcon = sourceFlow.paperNodes && sourceFlow.paperNodes.length>0 ? '⚠️' : (sourceFlow.mediumNodes && sourceFlow.mediumNodes.length>0 ? '💡' : '✅');
       html += '<p style="font-size:.88em;margin-top:6px;padding:6px 10px;background:'+qnColor+'0d;border-left:3px solid '+qnColor+';border-radius:4px">'+qnIcon+' <strong>气-力质量</strong>：'+sourceFlow.qualityNote+'</p>';
     }

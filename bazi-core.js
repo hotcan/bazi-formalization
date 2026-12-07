@@ -619,18 +619,20 @@ function regionClockToStd(region, Y, M, D, hh, mm) {
   function offAt(k) { return k === 0 ? z.init : z.tr[k - 1][1]; }
   function startAt(k) { return k === 0 ? -Infinity : z.tr[k - 1][0]; }
   function endAt(k) { return k === n ? Infinity : z.tr[k][0]; }
+  var offK = -1;
   for (var k = 0; k <= n; k++) {
     var u = L - offAt(k);
-    if (u >= startAt(k) && u < endAt(k)) { if (off === null) off = offAt(k); hits++; }
+    if (u >= startAt(k) && u < endAt(k)) { if (off === null) { off = offAt(k); offK = k; } hits++; }
   }
   if (off === null) {
     // 春季拨快跳过的钟点：按拨快前的偏移
     for (var k = 0; k < n; k++) {
-      if (L - offAt(k) >= endAt(k) && L - offAt(k + 1) < endAt(k)) { off = offAt(k); result.gap = true; break; }
+      if (L - offAt(k) >= endAt(k) && L - offAt(k + 1) < endAt(k)) { off = offAt(k); offK = k; result.gap = true; break; }
     }
     if (off === null) off = 480;
   }
   if (hits > 1) result.ambiguous = true;
+  if (offK === 0) result.lmt = true; // 最早一段：尚未实行标准时间，用当地平时
   var shift = off - 480;
   result.offsetMin = off;
   result.shiftMin = Math.round(shift * 10) / 10;
@@ -2233,10 +2235,14 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   // 特殊格局检测 (定义5.13-5.15)
   // ★ 通根安全阀：日主有通根(长生/冠带/临官/帝旺)时，绝不入从格
   // 传统命理铁律："从格必须无根"——有根再弱也是身弱硬抗，不可弃命从势
-  if (r < 0.15 && !hasRoot) {
-    // 从格: 弃命从势，取最强五行为用神（仅在真正无根时触发）
-    var wMax = 0;
-    for (var w = 1; w < 5; w++) if (Vstar[w] > Vstar[wMax]) wMax = w;
+  // 从格还要求全局最强的五行在异党（食伤/财/官杀）一方：若比劫或印星仍居首（r 低只因长生状态差），
+  // 不能"弃命从势"，按身弱常规取用
+  var wTop = 0;
+  for (var w = 1; w < 5; w++) if (Vstar[w] > Vstar[wTop]) wTop = w;
+  var yiDominant = (wTop === wShiShang || wTop === wCai || wTop === wGuanSha);
+  if (r < 0.15 && !hasRoot && yiDominant) {
+    // 从格: 弃命从势，取最强五行为用神（仅在真正无根且异党最强时触发）
+    var wMax = wTop;
     result.primary = wMax;
     var congType = '';
     // 从势格判定: 异方(食伤+财+官杀)中无单一力量超过60%，则为从势格
@@ -4517,8 +4523,9 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
   var targetBranch = hs[1];
   // 候选钟表时间：先取时辰正中，再试夏令时(+1h)与偏移，子时先取当日早子(00:xx)，再取晚子(23:xx，sameDay 下日柱不变、时干按次日)
   var clockTries = targetBranch === 0
-    ? [[0, 30], [1, 30], [0, 15], [0, 45], [23, 30], [23, 45], [23, 15]]
+    ? [[0, 30], [1, 30], [0, 15], [0, 45], [23, 30], [23, 45], [23, 15], [0, 30, 1], [0, 15, 1], [0, 45, 1]]
     : [[targetBranch * 2, 0], [targetBranch * 2 + 1, 0], [targetBranch * 2, 30], [targetBranch * 2 - 1, 30]];
+  // 第三项为 1 表示试次日的钟表时间：夏令时下次日 00:xx 还原后落在当日 23:xx（晚子时，日柱仍为当日）
 
   // 从年柱推算所有可能的公历年份（60年一轮）
   var yearIdx = gzIdx(ys[0], ys[1]);
@@ -4542,14 +4549,14 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
       // 用与排盘页完全相同的参数（经度120、钟表时分、sameDay）逐个验证候选钟表时间，
       // 返回真正能排出该四柱的时间（含夏令时与真太阳时修正）
       for(var ti = 0; ti < clockTries.length; ti++){
-        var th = clockTries[ti][0], tm = clockTries[ti][1];
+        var th = clockTries[ti][0], tm = clockTries[ti][1], gd = clockTries[ti][2] ? jdnToGregorian(jdn + 1) : g;
         try {
-          var p = calcPillars(g.y, g.m, g.d, hourMinToBranch(th, tm), 120, th, tm, 'sameDay');
+          var p = calcPillars(gd.y, gd.m, gd.d, hourMinToBranch(th, tm), 120, th, tm, 'sameDay');
           if(p.stems[0]===ys[0] && p.branches[0]===ys[1] &&
              p.stems[1]===ms[0] && p.branches[1]===ms[1] &&
              p.stems[2]===ds[0] && p.branches[2]===ds[1] &&
              p.stems[3]===hs[0] && p.branches[3]===hs[1]){
-            matches.push({ year:g.y, month:g.m, day:g.d, hour:th, minute:tm });
+            matches.push({ year:gd.y, month:gd.m, day:gd.d, hour:th, minute:tm });
             break;
           }
         } catch(e){}
