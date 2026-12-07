@@ -79,6 +79,7 @@ open http://localhost:8765/中华命理学的形式化分析.html  # 形式化�
 | 月令旺衰 | §5 `calcWxVector` 内 | 旺/相/死/囚/休 五档 (1.5/1.2/0.5/0.7/1.0) |
 | 日主旺衰 $r^*$ | `calcDayMasterStrength` | 月令动态权重 0.85/0.55 + 燥土脆金修正 |
 | 格局判定 | `determinePattern` | 子平取格 + 成败救应 + 有力 + 清浊（成/败中有救/败/不成格/格局不清） |
+| 两派对照 | `patternSchoolView` / `patternFlowVerdict` | 格局派（《子平真诠》相神、破格之神、救神）与扶抑派用神逐五行、逐年对照；只展示，不计分 |
 | 用神选取 | `selectUsefulGod` | 扶抑+调候+泄秀+印旺夺食+相战通关+从格（含结构条件）+十干性情 |
 | 真假神分型 | `selectUsefulGod` | true / trueMinor / halfTrue / structural / weak / defect |
 | 源流气-力评估 | `calcSourceFlow` | 节点质量分（透干+占比）→ 拓扑分扣减 |
@@ -99,7 +100,7 @@ node test-hour-pillar.js     # 1900-2000 年随机 100 盘时柱独立验证
 node test-corner.js          # 21 项边界 case
 node test-corner2.js         # 21 项时间对称性
 node test-corner3.js         # 17 项深度构造（古代/未来/全同柱）
-node test-geju.js            # 格局判定典型盘 + 6000 盘抽样不变量
+node test-geju.js            # 格局判定典型盘 + 6000 盘抽样不变量 + 两派对照
 node test-fixes-v2.3.js      # v2.3 修复回归
 ```
 

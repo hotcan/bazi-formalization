@@ -164,7 +164,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207k"></script>
+<script src="bazi-core.js?v=20261207l"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -775,8 +775,12 @@ function renderDaYunTimeline(daYun, pillars){
   return html;
 }
 
-function renderFlowYearTable(pillars, daYun, strength, usefulGod, gammaVec, birthYear, daYunSignals){
-  var html = '<div style="overflow-x:auto"><table id="flow-year-table"><tr><th>年份</th><th>年龄</th><th>大运</th><th>流年</th><th>流年十神</th><th>综合系数</th><th>判定</th><th>流月</th></tr>';
+function renderFlowYearTable(pillars, daYun, strength, usefulGod, gammaVec, birthYear, daYunSignals, pattern){
+  // 格局派对照列：格局不清时不显示
+  var showGeju = !!(pattern && pattern.status !== '不清' && pattern.xiangSS);
+  var html = '<div style="overflow-x:auto"><table id="flow-year-table"><tr><th>年份</th><th>年龄</th><th>大运</th><th>流年</th><th>流年十神</th><th>综合系数</th><th>判定</th>'+(showGeju?'<th title="《子平真诠》格局派对本年的看法，只作对照，不计分">格局派</th>':'')+'<th>流月</th></tr>';
+  window._flowColspan = showGeju ? 9 : 8;
+  var nowYr = new Date().getFullYear(), divAll = 0, divNext = [];
   var yr0 = daYun.periods[0].yr0;
   var yr1 = daYun.periods[daYun.periods.length-1].yr1;
 
@@ -827,10 +831,22 @@ function renderFlowYearTable(pillars, daYun, strength, usefulGod, gammaVec, birt
     html += '<td style="color:'+color+';font-weight:bold">'+fVal+intervalStr+'</td>';
     var judgeLabel = crossesZero ? judge+'<span style="font-size:.7em;color:#d97706;margin-left:2px" title="置信区间跨越 0，判定不稳">*</span>' : judge;
     html += '<td style="color:'+color+'">'+judgeLabel+'</td>';
+    if (showGeju) {
+      var pv = patternFlowVerdict(pillars, pattern, f.t_flow, f.d_flow, f.dayun.t, f.dayun.d);
+      var diverge = (f.F > 0.45 && pv.verdict === '忌') || (f.F < -0.45 && pv.verdict === '喜');
+      if (diverge) { divAll++; if (yr >= nowYr && yr < nowYr + 10) divNext.push(yr); }
+      var pvColor = pv.verdict === '喜' ? 'var(--green)' : pv.verdict === '忌' ? 'var(--red)' : '#888';
+      html += '<td style="color:'+pvColor+';white-space:nowrap" title="'+(pv.notes.join('；')||'无相神、破格之神')+'">'+(diverge?'<span title="两派判断相反">⚠</span>':'')+pv.verdict+'</td>';
+    }
     html += '<td style="font-size:.78em;color:var(--accent2)">&#9660;</td>';
     html += '</tr>';
   }
   html += '</table></div>';
+  if (showGeju) {
+    html = '<p class="note" style="font-size:.82em;margin:6px 0 8px">⚖️ <strong>两派对照</strong>：「判定」按本系统的扶抑派用神计算；「格局派」一列是《子平真诠》的看法（相神、救神到为喜，破格之神到为忌，大运按半分计入），只作对照，不计分。'
+      + (divAll ? '两派判断相反（一方吉、一方忌）的年份共 <strong>'+divAll+'</strong> 个，标 ⚠'+(divNext.length ? '；今后十年内：'+divNext.join('、') : '') + '。' : '本命两派在逐年吉凶上没有正面相反的年份。')
+      + '鼠标停在格局派一格上可看依据。</p>' + html;
+  }
   return html;
 }
 
@@ -856,7 +872,7 @@ function toggleFlowMonths(year, rowEl){
     if(months[i].F < minF){ minF = months[i].F; minM = i; }
   }
 
-  var detailHtml = '<td colspan="8" style="padding:8px 12px;background:rgba(178,58,46,0.02)">';
+  var detailHtml = '<td colspan="'+(window._flowColspan||8)+'" style="padding:8px 12px;background:rgba(178,58,46,0.02)">';
   detailHtml += '<div style="font-size:.82em;color:var(--accent2);font-weight:600;margin-bottom:6px">'+year+'年 逐月运势</div>';
 
   var fRange = Math.max(Math.abs(maxF), Math.abs(minF), 0.5);
@@ -1717,6 +1733,24 @@ function runCalculation(){
     if (pattern.reasons.length) html += '<p style="font-size:.9em;color:var(--sub)">'+pattern.reasons.join('；')+'</p>';
   }
   if (usefulGod.specialPattern) html += '<p style="font-size:.9em">另：本命力量结构合于特殊格局「<strong>'+usefulGod.specialPattern+'</strong>」，用神按特殊格局取。</p>';
+  // ── 两派对照：扶抑派（计分）vs 格局派（对照） ──
+  var psv = patternSchoolView(pillars, pattern, usefulGod);
+  if (psv.active) {
+    var GJ_STATUS_NOTE = {'成':'本格已成，格局派以护格为先：相神来则喜，破格之神来则忌。','救':'本格败而有救，格局派最怕救神受制、破格之神再来。','败':'本格已破，格局派看行运能否带来救神。','不成':'本格未成，格局派看行运能否补出相神。'};
+    var GJ_COLOR = {'喜':'var(--green, #059669)','忌':'#dc2626','喜忌参半':'#b45309','—':'var(--sub)'};
+    var FY_COLOR = {'喜用':'var(--green, #059669)','忌':'#dc2626','闲':'var(--sub)'};
+    html += '<div style="margin-top:12px;text-align:left">';
+    html += '<p style="margin:0 0 4px"><strong style="color:#8b5a2b">两派对照</strong> '+tipHtml('两派对照','《子平真诠》与《滴天髓》','八字取用历来有两派：格局派（《子平真诠》）以月令格局为纲，护格为先；旺衰扶抑派（《滴天髓》一系）以日主强弱为纲，弱扶强抑。两派常有分歧，历史上没有定论。本系统的用神与全部分数按扶抑派（含调候、特殊格局等修正）计算；格局派的看法列在这里和逐年运势表中，只作对照，不计分。')+'</p>';
+    html += '<p style="font-size:.85em;color:var(--sub);margin:0 0 6px">'+(GJ_STATUS_NOTE[pattern.status]||'')+(psv.nConflict ? '两派在 <strong style="color:#d97706">'+psv.nConflict+'</strong> 个五行上喜忌相反（⚠），这些五行到来的年份，两派的吉凶判断可能相反。' : '两派在各五行上没有正面冲突。')+'</p>';
+    html += '<table style="font-size:.85em"><tr><th>五行</th><th>扶抑派（本系统计分）</th><th>格局派（对照）</th><th>格局派依据</th></tr>';
+    psv.elements.forEach(function(e){
+      var basis = e.roles.map(function(r){ return SHI_SHEN[r.ss]+(r.role==='破格'?'（破格之神）':r.role==='格神'?'（格神）':r.role==='救神'?'（救神）':'（相神）'); }).join('、') || '—';
+      html += '<tr'+(e.conflict?' style="background:rgba(217,119,6,0.08)"':'')+'><td><strong style="color:'+(WX_COLOR[e.wx]||'inherit')+'">'+WX[e.wx]+'</strong></td>'
+        + '<td style="color:'+FY_COLOR[e.fuyi]+'">'+e.fuyi+' <span style="color:var(--sub);font-size:.85em">w='+e.w.toFixed(2)+'</span></td>'
+        + '<td style="color:'+GJ_COLOR[e.geju]+'">'+(e.conflict?'⚠ ':'')+e.geju+'</td><td>'+basis+'</td></tr>';
+    });
+    html += '</table></div>';
+  }
   // ── 格局画像（《子平真诠》气质描述） ──
   var patternName = pattern.name || '';
   var isStrong = strength.r > 0.55;
@@ -2512,7 +2546,7 @@ function runCalculation(){
   html += '<p class="note" style="font-size:.82em;margin:6px 0 10px">💡 <strong>关于大运评分的阴阳差异</strong>：同是官杀或同是印比，阳干（庚/壬/甲/丙/戊）往往比阴干（辛/癸/乙/丁/己）评分更极端。阳干力量更集中、作用更直接；若阳干还与大运地支构成"金水相生"或"木火通明"等生扶链（如庚申、壬子、甲寅），压力或助力会放大，表里单看十神名（正官/七杀）可能反直觉。</p>';
   // 置信区间说明
   html += '<p class="note" style="font-size:.82em;margin:6px 0 10px">📊 <strong>综合系数后的 [min, max]</strong> 是对用神权重缩放（±20%，反映各法分歧）与极性反转强度 μ ∈ {0.5, 0.8, 1.1} 扰动后的 9 组采样区间。<strong>区间宽 = 模型不确定性大</strong>。判定列的 <code>*</code> 号表示区间跨越 0——这一年的"吉凶"其实在模型误差范围内，是参考而非定论。</p>';
-  html += renderFlowYearTable(pillars, daYun, strength, usefulGod, gammaVec, Y, daYunSignals);
+  html += renderFlowYearTable(pillars, daYun, strength, usefulGod, gammaVec, Y, daYunSignals, pattern);
   html += '</div></div>';
 
   html += '<div class="card"><div class="step-section">';

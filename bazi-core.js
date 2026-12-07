@@ -2222,7 +2222,8 @@ function determinePattern(pillars, t0, rels, strength) {
   var hasF = function (set) { return tou(set).some(function (p) { return rooted(tgWx(S[p])); }); }; // 透干且通根
   var BI = [0, 1], SHI_SHANG = [2, 3], SHI = [2], SHANG = [3], CAI = [4, 5], SHA = [6], GUAN = [7], GUAN_SHA = [6, 7], YIN = [8, 9], XIAO = [8];
 
-  var res = { name: null, ss: null, stem: null, special: null, source: null, status: null, grade: null, xiang: [], breaker: [], rescue: [], reasons: [] };
+  var res = { name: null, ss: null, stem: null, special: null, source: null, status: null, grade: null, xiang: [], breaker: [], rescue: [], reasons: [],
+    xiangSS: null, breakSS: null, rescueSS: null }; // 后三者：格局派的相神 / 破格之神 / 救神（十神索引集合），供两派对照，不参与计分
   // 禄(临官): 甲寅 乙卯 丙巳 丁午 戊巳 己午 庚申 辛酉 壬亥 癸子；阳刃(帝旺, 仅阳干): 甲卯 丙午 戊午 庚酉 壬子
   var LU_MAP = [2, 3, 5, 6, 5, 6, 8, 9, 11, 0];
   var YANG_REN_MAP = { 0: 3, 2: 6, 4: 6, 6: 9, 8: 0 };
@@ -2271,12 +2272,16 @@ function determinePattern(pillars, t0, rels, strength) {
   };
   var xiang = function (set, nm) { if (hasF(set)) { res.xiang.push(nm); return true; } return false; };
   var name = res.name, needBody = false;
+  // 格局派的取舍（按规则 6.1，与是否已透出无关）：相神、破格之神、救神
+  var roles = function (x, b, r) { res.xiangSS = x; res.breakSS = b; res.rescueSS = r; };
 
   if (name === '正官格') {
+    roles(CAI.concat(YIN), SHANG, YIN);
     xiang(CAI, '财'); xiang(YIN, '印');
     if (has(SHANG)) bad('伤官', '伤官见官', YIN, '印');
     needBody = true;
   } else if (name === '七杀格') {
+    roles(SHI_SHANG.concat(YIN), CAI, []);
     xiang(SHI_SHANG, '食伤制杀'); xiang(YIN, '印化杀');
     if (!res.xiang.length) {
       if (has(CAI)) bad('财', '财党七杀，杀无制化');
@@ -2284,6 +2289,7 @@ function determinePattern(pillars, t0, rels, strength) {
     }
     needBody = true;
   } else if (name === '正财格' || name === '偏财格') {
+    roles(GUAN.concat(SHI_SHANG, YIN), BI.concat(SHA), GUAN_SHA.concat(SHI_SHANG));
     xiang(GUAN, '官'); xiang(SHI_SHANG, '食伤'); xiang(YIN, '印');
     if (has(BI)) bad('比劫', '比劫夺财', GUAN_SHA.concat(SHI_SHANG), '官杀/食伤');
     if (has(SHA)) bad('七杀', '财透七杀', SHI_SHANG, '食伤');
@@ -2293,31 +2299,39 @@ function determinePattern(pillars, t0, rels, strength) {
     // 印的分量 = 透干之印 + 地支本气为印者；印重（≥3）则财透反为相神（印多用财）
     var yinN = tou(YIN).length + B.filter(function (b) { return YIN.indexOf(ss(CANG_GAN[b][0].t)) >= 0; }).length;
     if (has(CAI)) { if (yinN >= 3) xiang(CAI, '财（印多用财）'); else bad('财', '贪财坏印', BI, '比劫'); }
+    roles(GUAN_SHA.concat(strength.r > 0.55 ? SHI_SHANG : [], yinN >= 3 ? CAI : []), yinN >= 3 ? [] : CAI, BI);
   } else if (name === '食神格') {
+    roles(CAI.concat(SHA), XIAO, CAI);
     xiang(CAI, '财'); xiang(SHA, '制杀');
     if (has(XIAO)) bad('偏印', '枭神夺食', CAI, '财');
     if (has(CAI) && has(SHA)) bad('七杀', '食神生财露杀');
     needBody = true;
   } else if (name === '伤官格') {
+    roles(CAI.concat(YIN, SHA), GUAN, YIN);
     xiang(CAI, '财'); xiang(YIN, '印'); xiang(SHA, '驾杀');
     if (has(GUAN)) bad('正官', '伤官见官', YIN, '印');
     needBody = true;
   } else if (name === '阳刃格') {
+    roles(GUAN_SHA, SHANG, YIN);
     if (xiang(GUAN_SHA, '官杀')) { if (has(GUAN) && has(SHANG)) bad('伤官', '刃格用官而伤官制官', YIN, '印'); }
     else bad('', '阳刃无官杀制伏');
   } else { // 建禄格 / 月劫格：取透出之财官杀食伤为用
     if (hasF(GUAN)) {
+      roles(GUAN.concat(CAI, YIN), SHANG, YIN);
       var guanXiang = (hasF(CAI) ? '、财' : '') + (hasF(YIN) ? '、印' : '');
       if (guanXiang) res.xiang.push('官' + guanXiang);
       else res.reasons.push('禄劫用官而无财印相随');
       if (has(SHANG)) bad('伤官', '用官逢伤', YIN, '印');
     } else if (hasF(SHA)) {
+      roles(SHA.concat(SHI_SHANG), [], []);
       if (!xiang(SHI_SHANG, '杀、食伤制')) bad('七杀', '禄劫用杀而无制');
     } else if (hasF(CAI)) {
+      roles(CAI.concat(SHI_SHANG), [], []);
       if (hasF(SHI_SHANG)) res.xiang.push('财、食伤'); else res.reasons.push('用财而无食伤相生，比劫分夺');
     } else if (hasF(SHI_SHANG)) {
+      roles(SHI_SHANG.concat(CAI), XIAO, CAI);
       res.xiang.push('食伤');
-    } else bad('', '禄劫无财官食伤可用');
+    } else { roles(CAI.concat(GUAN_SHA, SHI_SHANG), [], []); bad('', '禄劫无财官食伤可用'); }
   }
 
   // 月令逢冲：年支、日支紧贴月令，冲之则格破；有合可解；时支隔日支遥冲，力缓，只作浊论
@@ -2362,6 +2376,61 @@ function finishPattern(r) {
   var tag = { '成': '成', '救': '败中有救', '败': '败', '不成': '不成格' }[r.status];
   r.label = r.status === '不清' ? '格局不清' : r.name + '（' + tag + (r.grade ? '·' + r.grade : '') + '）';
   return r;
+}
+
+// ══════════════════════════════════════
+// §6.6 两派对照（只展示，不参与计分）
+// ══════════════════════════════════════
+// 扶抑派：本系统的用神评价向量 w（第 5 节），所有分数都由它计算。
+// 格局派：《子平真诠》以月令格局为纲，相神、救神为喜，破格之神为忌；
+//   顺用之格（官、财、印、食）格神本身亦喜，逆用之格（杀、伤、刃、禄劫）格神宜制，不计喜忌。
+var PATTERN_SHUN_YONG = { '正官格': 1, '正财格': 1, '偏财格': 1, '正印格': 1, '偏印格': 1, '食神格': 1 };
+var SS_WX_OFFSET = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4];
+function patternBreakerInChart(pillars, pattern) {
+  return pattern.breakSS.some(function (s) { return [0, 1, 3].some(function (p) { return shiShen(pillars.dayMaster, pillars.stems[p]) === s; }); });
+}
+function patternSchoolView(pillars, pattern, usefulGod) {
+  if (!pattern || pattern.status === '不清' || !pattern.xiangSS) return { active: false, elements: [], nConflict: 0 };
+  var dmWx = tgWx(pillars.dayMaster), w = usefulGod.weights;
+  var els = [0, 1, 2, 3, 4].map(function (wx) { return { wx: wx, roles: [], score: 0, pos: false, neg: false }; });
+  var add = function (s, role, v) {
+    var e = els[(dmWx + SS_WX_OFFSET[s]) % 5];
+    e.roles.push({ ss: s, role: role }); e.score += v; if (v > 0) e.pos = true; if (v < 0) e.neg = true;
+  };
+  if (PATTERN_SHUN_YONG[pattern.name]) add(pattern.ss, '格神', 1);
+  pattern.xiangSS.forEach(function (s) { add(s, '相神', 1); });
+  // 救神只在原局已有破格之神透出时才有意义
+  if (patternBreakerInChart(pillars, pattern)) pattern.rescueSS.forEach(function (s) { if (pattern.xiangSS.indexOf(s) < 0) add(s, '救神', 1); });
+  pattern.breakSS.forEach(function (s) { add(s, '破格', -1); });
+  var nConflict = 0;
+  els.forEach(function (e) {
+    e.geju = e.pos && e.neg ? '喜忌参半' : e.pos ? '喜' : e.neg ? '忌' : '—';
+    e.w = w[e.wx];
+    e.fuyi = e.w > 0.05 ? '喜用' : e.w < -0.05 ? '忌' : '闲';
+    e.conflict = (e.geju === '喜' && e.fuyi === '忌') || (e.geju === '忌' && e.fuyi === '喜用');
+    if (e.conflict) nConflict++;
+  });
+  return { active: true, elements: els, nConflict: nConflict };
+}
+// 格局派对某一年的判断：流年干（0.6）与支之本气（0.4）的十神，相神/救神/顺用格神为喜，破格之神为忌；
+// 原局已有救神透出时，破格之害减半。大运按一半分量计入。
+function patternFlowVerdict(pillars, pattern, flowT, flowD, dyT, dyD) {
+  if (!pattern || pattern.status === '不清' || !pattern.xiangSS) return null;
+  var dm = pillars.dayMaster, hasDy = dyT !== undefined && dyT !== null;
+  var rescued = pattern.rescueSS.some(function (s) { return [0, 1, 3].some(function (p) { return shiShen(dm, pillars.stems[p]) === s; }); });
+  // 本年（原局 + 大运 + 流年）是否有破格之神：没有破格之神时，救神无可救，不计喜
+  var items = [[flowT, flowD, 1, '流年']]; if (hasDy) items.push([dyT, dyD, 0.5, '大运']);
+  var sss = []; items.forEach(function (it) { sss.push(shiShen(dm, it[0]), shiShen(dm, CANG_GAN[it[1]][0].t)); });
+  var breakerNow = patternBreakerInChart(pillars, pattern) || sss.some(function (s) { return pattern.breakSS.indexOf(s) >= 0; });
+  var score = 0, notes = [];
+  var one = function (s, wt, label) {
+    var good = pattern.xiangSS.indexOf(s) >= 0 || (PATTERN_SHUN_YONG[pattern.name] && s === pattern.ss);
+    if (good) { score += wt; notes.push(label + SHI_SHEN[s] + '为相'); }
+    else if (breakerNow && pattern.rescueSS.indexOf(s) >= 0) { score += wt; notes.push(label + SHI_SHEN[s] + '为救'); }
+    else if (pattern.breakSS.indexOf(s) >= 0) { score -= wt * (rescued ? 0.5 : 1); notes.push(label + SHI_SHEN[s] + '破格' + (rescued ? '（原局有救）' : '')); }
+  };
+  items.forEach(function (it) { one(shiShen(dm, it[0]), 0.6 * it[2], it[3] + TG[it[0]]); one(shiShen(dm, CANG_GAN[it[1]][0].t), 0.4 * it[2], it[3] + DZ[it[1]]); });
+  return { score: Math.round(score * 100) / 100, verdict: score > 0.25 ? '喜' : score < -0.25 ? '忌' : '平', notes: notes };
 }
 
 // 评价向量零和约束 Σw = 0：候选（用神/喜神）归一化后正权重总和为 1，负权重总和必须为 −1。
