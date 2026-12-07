@@ -43,6 +43,31 @@ var PROVINCE_CITY = {
   "台湾": [["台北", 121.5], ["高雄", 120.3], ["台中", 120.7], ["台南", 120.2], ["新竹", 120.9], ["基隆", 121.7], ["嘉义", 120.4], ["花莲", 121.6], ["台东", 121.1]]
 };
 
+// 页面共用的省市联动（index.html / match.html）：填省份下拉；选省后填城市，经度跟随城市（未选城市时 120°E）
+function fillProvinceOptions(provSel) {
+  Object.keys(PROVINCE_CITY).forEach(function (p) {
+    var opt = document.createElement('option');
+    opt.value = p; opt.textContent = p;
+    provSel.appendChild(opt);
+  });
+}
+function fillCityOptions(provSel, citySel, lonInput) {
+  citySel.innerHTML = '<option value="">选择城市</option>';
+  lonInput.value = 120;
+  var cities = PROVINCE_CITY[provSel.value];
+  if (!cities) return;
+  cities.forEach(function (c) {
+    var opt = document.createElement('option');
+    opt.value = c[1];
+    opt.textContent = c[0] + ' (' + c[1] + '\u00b0E)';
+    citySel.appendChild(opt);
+  });
+  if (cities.length === 1) { citySel.selectedIndex = 1; syncLonFromCity(citySel, lonInput); }
+}
+function syncLonFromCity(citySel, lonInput) {
+  lonInput.value = citySel.value || 120;
+}
+
 // 公历日期合法性（含闰年）：2 月 31 日之类不存在的日期不应被儒略日"顺延"成另一天
 function isValidSolarDate(y, m, d) {
   if (!(y === Math.floor(y) && m === Math.floor(m) && d === Math.floor(d))) return false;
@@ -68,7 +93,6 @@ var DZ = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', 
 var WX = ['木', '火', '土', '金', '水'];
 var WX_COLOR = ['#2d8a4e', '#d94f4f', '#b8922e', '#7a7a7a', '#2e6bc5'];
 var SHI_SHEN = ['比肩', '劫财', '食神', '伤官', '偏财', '正财', '七杀', '正官', '偏印', '正印'];
-var SS_SHORT = ['比', '劫', '食', '伤', '偏财', '正财', '杀', '官', '偏印', '正印'];
 var STAGE_NAME = ['长生', '沐浴', '冠带', '临官', '帝旺', '衰', '病', '死', '墓', '绝', '胎', '养'];
 
 // 天干→五行: φ_T(i) = floor(i/2)
@@ -76,7 +100,6 @@ function tgWx(t) { return Math.floor(t / 2); }
 // 天干→阴阳: 偶数=阳(1), 奇数=阴(0)
 function tgYy(t) { return (t + 1) % 2; }
 // 地支→阴阳
-function dzYy(d) { return (d + 1) % 2; }
 // 地支→五行
 function dzWx(d) {
   var k = (d - 2 + 12) % 12, s = Math.floor(k / 3), p = k % 3;
@@ -149,7 +172,6 @@ var ETA_D = [-6, -4, +3, +1, -4, +5, +6, +3, -2, -3, +4, -5]; // 子丑寅卯辰
 // 《五行结构论》地支六气分类（温度+湿燥二维）
 // 亥子=冷 / 寅卯=温 / 巳午=热 / 申酉=凉 / 辰丑=湿 / 戌未=燥
 var LIU_QI = ['冷','湿','温','温','湿','热','热','燥','凉','凉','燥','冷']; // 按子丑寅...亥顺序
-function getLiuQi(d) { return LIU_QI[d]; }
 // η_M indexed by month branch (d_月) — 月令作为季节独裁者，权重加大 (定义5.11修正)
 // ETA_M 季节主导值（寒暖基调）
 // 申月传统为"凉金当令·炎威始退"，应偏凉；原值 +3 反映残余暑气但命理定性应接近 0
@@ -534,10 +556,6 @@ function getSeasonWx(d_month) {
 }
 
 // ══════════════════════════════════════
-// §3 FOUR PILLAR CALCULATION
-// ══════════════════════════════════════
-
-// ══════════════════════════════════════
 // §2b 中国夏令时 (DST)：1919、1940–1949、1986–1991
 // ══════════════════════════════════════
 // 中国1986-1991年实行夏令时：1986年自5月4日起，1987-1991年自4月中旬的星期日起，02:00拨快1小时；9月中旬的星期日02:00拨回。
@@ -661,6 +679,10 @@ function zoneClockToStd(z, Y, M, D, hh, mm) {
   return result;
 }
 
+// ══════════════════════════════════════
+// §3 FOUR PILLAR CALCULATION
+// ══════════════════════════════════════
+
 // 真太阳时修正：均时差 + 经度差
 function trueSolarTimeAdj(jd, lon) {
   // Equation of Time (EoT) in minutes, simplified Meeus
@@ -683,7 +705,7 @@ function trueSolarTimeAdj(jd, lon) {
 // lateZiMode: 'sameDay' (晚子时归本日：日柱用当日，时柱按次日子时起) | 'nextDay' (子初换日派：日柱、时柱均按次日)
 // region: 出生地为'香港'/'澳门'/'台湾'时按当地历史法定时间还原；其它（含省略）按内地规则
 function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode, region) {
-  // ★ 第0步：法定钟表时间 → 东八区标准时间（内地 1986-1991 夏令时；港澳台按当地历史时制）
+  // ★ 第0步：法定钟表时间 → 东八区标准时间（内地 1919、1940–1949、1986–1991 夏令时；港澳台按当地历史时制）
   var dst = { isDST: false };
   if (rawHH !== undefined && rawMM !== undefined) {
     dst = (region && REGION_TZ[region]) ? regionClockToStd(region, Y, M, D, rawHH, rawMM) : chinaDST(Y, M, D, rawHH, rawMM);
@@ -895,7 +917,7 @@ function detectHiddenCombos(branches, hiddenPillars) {
   for (var s = 0; s < SAN_HE.length; s++) {
     var sh = SAN_HE[s];
     var all3 = [sh.center, sh.wings[0], sh.wings[1]];
-    var inOrig = 0, missing = -1, missingLabel = '';
+    var inOrig = 0, missing = -1;
     for (var k = 0; k < 3; k++) {
       if (brSet[all3[k]]) inOrig++;
       else missing = all3[k];
@@ -1329,7 +1351,6 @@ function applyDzEffects(Vstar, branches, rels, stems, kongWang) {
         var EARTH_BOOST = 1.3;    // 土本气翻松激增30%
         var IMPURITY_CRUSH = 0.3; // 杂质碾碎至30%
         var positions = [rel.i, rel.j];
-        var dzLabels = [rel.d1, rel.d2];
         for (var p = 0; p < 2; p++) {
           var pos = positions[p];
           if (heJieChong[pos] === 'full') continue; // 三会完全阻断
@@ -1754,7 +1775,6 @@ function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang, monthTransf
   //   - 月令本气强且未空亡、未被合化 → 85%（传统提纲满权重）
   //   - 月支空亡 或 参与合化成其它五行 → 55%（提纲虚浮，权重下调）
   //   - 其它三支平分剩余
-  var monthBranch = branches[1];
   var kw = kongWang || [];
   var monthKw = kongWangActivePos(branches, kw)[1]; // 月支空亡且未被会合填实
   // 月支参与合化的检测：简化判断（依赖上游 branchTransform 状态，如不可得则按非合化处理）
@@ -1795,7 +1815,6 @@ function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang, monthTransf
   // ★ 合化修正：若日主天干合化（如甲己化土），hasRoot 应按合化后的五行 (w0) 判断，非原天干
   var hasRoot = false;
   var rootInfo = [];
-  var STAGE_NAMES = ['长生', '沐浴', '冠带', '临官', '帝旺', '衰', '病', '死', '墓', '绝', '胎', '养'];
   var dmWxRoot = w0;
   for (var i = 0; i < branches.length; i++) {
     var gRoot = gammaVal(t0, branches[i], true);
@@ -1808,7 +1827,7 @@ function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang, monthTransf
       if (hasSameWx) {
         hasRoot = true;
         var stageIdx = changShengStage(t0, branches[i]);
-        rootInfo.push(DZ[branches[i]] + '(' + STAGE_NAMES[stageIdx] + ')');
+        rootInfo.push(DZ[branches[i]] + '(' + STAGE_NAME[stageIdx] + ')');
       }
     }
   }
@@ -1896,7 +1915,6 @@ function generateLifeEvents(pillars, dzEffects, strength, gender, hiddenPillars)
     // 检测衰神冲旺
     if (n.indexOf('衰神冲旺') >= 0) {
       // 解析涉及的位置
-      var posNames = ['年支', '月支', '日支', '时支'];
       for (var p = 0; p < 4; p++) {
         var rk1 = 'annihil_' + p;
         if (branchMul[p] < 0.2 && !reported[rk1]) {
@@ -2558,8 +2576,6 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
 
         // ── 十神化精准通关 ──
         // 根据日主与交战双方的十神关系选择最优通关策略
-        var atkSS = (tgWx(attacker * 2) === w0) ? -1 : shiShen(w0 * 2, attacker * 2); // 简化: 用阳干计算十神类别
-        var defSS = (tgWx(defender * 2) === w0) ? -1 : shiShen(w0 * 2, defender * 2);
         var tongguanNote = '';
 
         // 官杀(克我) vs 食伤(我生) 交战 → 取印星通关
@@ -2918,10 +2934,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
     // 日干坐日支的十二长生状态，给出结构性描述
     // ────────────────────────────────────
     var dayBranch = branches[2];
-    var dmG = gammaVal(t0, dayBranch, true);
-    var stageMap = {0:'长生',1:'沐浴',2:'冠带',3:'临官',4:'帝旺',5:'衰',6:'病',7:'死',8:'墓',9:'绝',10:'胎',11:'养'};
     var stageIdx = changShengStage(t0, dayBranch);
-    var stageName = stageMap[stageIdx];
     // 12 长生全态自坐叙事（补全）
     var SELF_SITE_RULES = {
       0: { rule:'日坐长生', desc:'日主坐在生机萌发之地，天生带学养与文气，贵人缘与才艺俱佳', eff:'印星自带' },
@@ -3168,7 +3181,6 @@ function calcTemperature(pillars) {
 function calcClarity(pillars, Vstar, usefulGod, strength, dzEffects) {
   var score = 50; // 基准分
   var notes = [];
-  var w0 = pillars.dayMasterWx;
   var stems = pillars.stems;
   var branches = pillars.branches;
 
@@ -3358,7 +3370,6 @@ function calcClarity(pillars, Vstar, usefulGod, strength, dzEffects) {
 //   (4) 特殊组合：恩中有怨(如印星太旺夺食)，怨中有恩(如七杀有制化权)
 function calcEnYuan(pillars, usefulGod, strength) {
   var stems = pillars.stems;
-  var branches = pillars.branches;
   var dm = stems[2]; // 日主天干
   var w0 = pillars.dayMasterWx;
   var pillarNames = ['年干', '月干', '日干', '时干'];
@@ -3373,7 +3384,6 @@ function calcEnYuan(pillars, usefulGod, strength) {
     var dist = Math.abs(i - 2); // 距离：1=紧贴，2=隔柱(年干/时干中较远的)
 
     // 十神分类
-    var isZheng = (ss % 2 === 0); // 正星(偶数)：比肩食神偏财七杀偏印 → wait
     // 十神编号: 0比肩 1劫财 2食神 3伤官 4偏财 5正财 6七杀 7正官 8偏印 9正印
     // 正星 = 正官(7) 正印(9) 正财(5) 食神(2) 比肩(0)
     // 偏星 = 七杀(6) 偏印(8) 偏财(4) 伤官(3) 劫财(1)
@@ -4162,43 +4172,58 @@ function calcMonthFortune(year, monthIdx, pillars, daYun, strength, usefulGod, g
 // §8d 合婚引擎 (Synastry Engine)
 // ══════════════════════════════════════
 
-// 完整计算一个人的命盘数据包
-
-function calcFullChart(Y, M, D, h, lon, hh, mm, gender, lateZiMode, region) {
-  var pillars = calcPillars(Y, M, D, h, lon, hh, mm, lateZiMode, region);
+// 命盘分析流水线（排盘页 destiny.html 与合婚 calcFullChart 共用同一流程，保证同一命盘处处结果一致）
+// 注意：会就地写入 pillars.dayMasterWxOrig / pillars.dayMasterWx（日主合化时改为化神五行）
+function analyzeChart(pillars, gender, Y) {
+  // Step 2-3: 五行向量 → 月令修正
   var V = calcWxVector(pillars);
-  var mc = calcMonthlyCorrection(V.slice(), pillars.month.d);
-  var rels = detectDzRelations(pillars.branches);
-  var eff = applyDzEffects(mc.V, pillars.branches, rels, pillars.stems, pillars.kongWang);
+  var mc = calcMonthlyCorrection(V, pillars.month.d);
+  // Step 3b: 合冲刑害修正
+  var tgCombos = detectTianGanHe(pillars.stems);
+  var dzRels = detectDzRelations(pillars.branches);
+  var eff = applyDzEffects(mc.V, pillars.branches, dzRels, pillars.stems, pillars.kongWang);
   pillars.dayMasterWxOrig = pillars.dayMasterWx;
-  if (eff.stemTransform[2]) pillars.dayMasterWx = eff.stemTransform[2].targetWx;
-  // 暗合补完（与 destiny.html Step 3c 同一流程，保证合婚与排盘的同一命盘结果一致）
+  if (eff.stemTransform[2]) {
+    pillars.dayMasterWx = eff.stemTransform[2].targetWx;
+    eff.modNotes.push('★ 日主合化变身：' + WX[pillars.dayMasterWxOrig] + '→' + WX[pillars.dayMasterWx] + '，后续分析以' + WX[pillars.dayMasterWx] + '为日主五行');
+  }
+  // Step 3c: 暗合补完——增量叠加到 V，再重算月令修正（保留补完前快照供页面对照）
   var hp = calcHiddenPillars(pillars);
   var hc = detectHiddenCombos(pillars.branches, hp);
-  var boosted = false;
-  for (var hw = 0; hw < 5; hw++) if (hc.vDelta[hw] > 0.001) { eff.V[hw] += hc.vDelta[hw]; boosted = true; }
-  if (boosted) {
+  var VmodPreHidden = eff.V.slice(), VfinalPreHidden = eff.Vmc.slice();
+  var hasHiddenBoost = false;
+  for (var hw = 0; hw < 5; hw++) if (hc.vDelta[hw] > 0.001) { eff.V[hw] += hc.vDelta[hw]; hasHiddenBoost = true; }
+  if (hasHiddenBoost) {
     var wsH = getSeasonWx(pillars.branches[1]);
-    for (var hw = 0; hw < 5; hw++) eff.Vmc[hw] = Math.max(0, eff.V[hw] * WANG_SHUAI_MUL[(hw - wsH + 5) % 5]);
+    for (hw = 0; hw < 5; hw++) eff.Vmc[hw] = Math.max(0, eff.V[hw] * WANG_SHUAI_MUL[(hw - wsH + 5) % 5]);
   }
+  // Step 4-9: 寒暖 → 旺衰 → 格局 → 用神 → 清浊/源流/恩怨 → 事件 → 大运 → 神煞
   var temp = calcTemperature(pillars);
   var str = calcDayMasterStrength(eff.Vmc, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang, !!(eff.branchTransform && eff.branchTransform[1]));
   var gammaVec = calcGammaVector(pillars.branches);
+  var pattern = determinePattern(pillars, pillars.dayMaster);
   var ug = selectUsefulGod(pillars.dayMasterWx, str.r, eff.Vmc, mc.ws, temp.H, str.hasRoot, pillars.stems, pillars.branches);
   var clarity = calcClarity(pillars, eff.Vmc, ug, str, eff);
   var yyPos = calcYinYangPosition(pillars);
   var sourceFlow = calcSourceFlow(pillars, eff.Vmc, ug);
   var enYuan = calcEnYuan(pillars, ug, str);
+  var lifeEvents = generateLifeEvents(pillars, eff, str, gender, hp);
   var daYun = calcDaYun(pillars, gender, Y);
-  var lifeEvents = (typeof generateLifeEvents === 'function') ? generateLifeEvents(pillars, eff, str, gender, hp) : [];
-  var shenSha = (typeof calcShenSha === 'function') ? calcShenSha(pillars) : [];
+  var shenSha = calcShenSha(pillars);
   return {
-    pillars: pillars, V: V, Vfinal: eff.Vmc, strength: str, usefulGod: ug,
+    pillars: pillars, V: V, mc: mc, tgCombos: tgCombos, dzRels: dzRels, dzEffects: eff,
+    hiddenPillars: hp, hiddenCombos: hc, hasHiddenBoost: hasHiddenBoost,
+    VmodPreHidden: VmodPreHidden, VfinalPreHidden: VfinalPreHidden, Vfinal: eff.Vmc,
+    temp: temp, strength: str, gammaVec: gammaVec, pattern: pattern, usefulGod: ug,
     clarity: clarity, yyPos: yyPos, sourceFlow: sourceFlow, enYuan: enYuan,
-    gammaVec: gammaVec, daYun: daYun, temp: temp, gender: gender, birthYear: Y,
-    hiddenPillars: hp, dzEffects: eff,
-    lifeEvents: lifeEvents, shenSha: shenSha
+    lifeEvents: lifeEvents, daYun: daYun, shenSha: shenSha,
+    gender: gender, birthYear: Y
   };
+}
+
+// 完整计算一个人的命盘数据包（合婚、测试脚本使用）
+function calcFullChart(Y, M, D, h, lon, hh, mm, gender, lateZiMode, region) {
+  return analyzeChart(calcPillars(Y, M, D, h, lon, hh, mm, lateZiMode, region), gender, Y);
 }
 
 // ══════════════════════════════════════
@@ -4211,7 +4236,6 @@ function analyzeDaYunSignals(pillars, daYun, usefulGod, strength, Vfinal, clarit
   var dm = pillars.dayMaster;
   var w0 = pillars.dayMasterWx;
   var stems = pillars.stems;
-  var branches = pillars.branches;
 
   // 检测命局是否官杀混杂（从清浊评分结果读取）
   var hasGuanShaHunZa = false;
@@ -4229,12 +4253,6 @@ function analyzeDaYunSignals(pillars, daYun, usefulGod, strength, Vfinal, clarit
   var enemyWx = usefulGod.enemy;
   // 官杀五行 = 克日主的五行
   var guanShaWx = (w0 + 3) % 5;
-  // 财星五行 = 日主所克
-  var caiWx = (w0 + 2) % 5;
-  // 印星五行 = 生日主
-  var yinWx = (w0 + 4) % 5;
-  // 食伤五行 = 日主所生
-  var shiShangWx = (w0 + 1) % 5;
 
   // 原局用神力量
   var ugBaseV = ugWx >= 0 ? Vfinal[ugWx] : 0;
@@ -4248,7 +4266,6 @@ function analyzeDaYunSignals(pillars, daYun, usefulGod, strength, Vfinal, clarit
     var dyD = p.d; // 大运地支index
     var dySS = shiShen(dm, dyT); // 大运天干十神
     var dyTWx = tgWx(dyT); // 大运天干五行
-    var dyDWx = -1;
     var cg = CANG_GAN[dyD];
 
     // 计算大运带来的五行增量
@@ -4371,7 +4388,7 @@ var HE_PAIRS = { 0: 1, 1: 0, 2: 11, 3: 10, 4: 9, 5: 8, 6: 7, 7: 6, 8: 5, 9: 4, 1
 var TG_HE_PAIRS = { 0: 5, 1: 6, 2: 7, 3: 8, 4: 9, 5: 0, 6: 1, 7: 2, 8: 3, 9: 4 };
 
 // ══════════════════════════════════════════════════════════════
-// §L  农历 ↔ 公历 转换模块
+// §L  农历 → 公历 转换模块
 // ══════════════════════════════════════════════════════════════
 // 数据编码：每个 hex 值对应一年（1900–2100）
 //   bit 0-3  : 闰月月份（0=无闰月, 1-12）
@@ -4465,47 +4482,6 @@ function lunarToSolar(lunarY, lunarM, lunarD, isLeap){
 }
 
 /**
- * 公历 → 农历
- * @returns {{year,month,day,isLeap,monthName}}
- */
-function solarToLunar(sY, sM, sD){
-  if(!isValidSolarDate(sY, sM, sD)) return null;
-  var baseJDN = gregorianToJDN(1900, 1, 31);
-  var targetJDN = gregorianToJDN(sY, sM, sD);
-  var offset = targetJDN - baseJDN;
-  if(offset < 0) return null;
-  var span = 0; // 数据覆盖的总天数（到最后一个农历年的除夕）
-  for(var yy = 1900; yy < 1900 + LUNAR_INFO.length; yy++) span += lunarYearDays(yy);
-  if(offset >= span) return null;
-
-  var y = 1900, temp = 0;
-  for(; y < 1900 + LUNAR_INFO.length && offset > 0; y++){
-    temp = lunarYearDays(y);
-    offset -= temp;
-  }
-  if(offset < 0){ offset += temp; y--; }
-
-  var leap = lunarLeapMonth(y);
-  var isLeap = false;
-  var m = 1;
-  for(; m <= 12 && offset > 0; m++){
-    // 先数正常月
-    temp = lunarMonthDays(y, m);
-    if(offset < temp) break;
-    offset -= temp;
-    // 再数闰月（如果有）
-    if(m === leap){
-      temp = lunarLeapDays(y);
-      if(offset < temp){ isLeap = true; break; }
-      offset -= temp;
-    }
-  }
-  var LUNAR_MONTH_NAMES = ['正','二','三','四','五','六','七','八','九','十','冬','腊'];
-  return { year: y, month: m, day: offset + 1, isLeap: isLeap,
-           monthName: (isLeap ? '闰' : '') + LUNAR_MONTH_NAMES[m-1] + '月' };
-}
-
-/**
  * 获取某农历年的月份列表（含闰月），用于 UI 下拉
  * @returns [{value, label, isLeap}]
  */
@@ -4548,6 +4524,10 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
   var clockTries = targetBranch === 0
     ? [[0, 30], [1, 30], [0, 15], [0, 45], [23, 30], [23, 45], [23, 15], [0, 30, 1], [0, 15, 1], [0, 45, 1]]
     : [[targetBranch * 2, 0], [targetBranch * 2 + 1, 0], [targetBranch * 2, 30], [targetBranch * 2 - 1, 30]];
+  // 逐分钟扫描窗口 [次日?, 起始分钟, 结束分钟]：时辰前后各放宽 1 小时，覆盖夏令时与均时差
+  var scanWindows = targetBranch === 0
+    ? [[0, 0, 120], [0, 22 * 60, 1439], [1, 0, 120]]
+    : [[0, Math.max(0, (targetBranch * 2 - 2) * 60), Math.min(1439, (targetBranch * 2 + 2) * 60)]];
   // 第三项为 1 表示试次日的钟表时间：夏令时下次日 00:xx 还原后落在当日 23:xx（晚子时，日柱仍为当日）
 
   // 从年柱推算所有可能的公历年份（60年一轮）
@@ -4569,22 +4549,43 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
 
     for(var jdn = firstJDN; jdn < startJDN + 500; jdn += 60){
       var g = jdnToGregorian(jdn);
+      var found = false;
       // 用与排盘页完全相同的参数（经度120、钟表时分、sameDay）逐个验证候选钟表时间，
       // 返回真正能排出该四柱的时间（含夏令时与真太阳时修正）
       for(var ti = 0; ti < clockTries.length; ti++){
         var th = clockTries[ti][0], tm = clockTries[ti][1], gd = clockTries[ti][2] ? jdnToGregorian(jdn + 1) : g;
-        try {
-          var p = calcPillars(gd.y, gd.m, gd.d, hourMinToBranch(th, tm), 120, th, tm, 'sameDay');
-          if(p.stems[0]===ys[0] && p.branches[0]===ys[1] &&
-             p.stems[1]===ms[0] && p.branches[1]===ms[1] &&
-             p.stems[2]===ds[0] && p.branches[2]===ds[1] &&
-             p.stems[3]===hs[0] && p.branches[3]===hs[1]){
-            matches.push({ year:gd.y, month:gd.m, day:gd.d, hour:th, minute:tm });
-            break;
+        if(tryClock(gd, th, tm)){ found = true; break; }
+      }
+      // 节气（或立春）恰在该时辰附近交接时，几个固定试探点可能都落在交接的另一侧：
+      // 若窗口首尾的年、月柱不同，说明交接点在窗口内，逐分钟扫描
+      if(!found){
+        for(var wi = 0; wi < scanWindows.length && !found; wi++){
+          var sw = scanWindows[wi], gw = sw[0] ? jdnToGregorian(jdn + 1) : g;
+          var pa = pillarsAt(gw, sw[1]), pb = pillarsAt(gw, sw[2]);
+          if(!pa || !pb) continue;
+          if(pa.stems[0]===pb.stems[0] && pa.branches[0]===pb.branches[0] && pa.stems[1]===pb.stems[1] && pa.branches[1]===pb.branches[1]) continue;
+          for(var mn = sw[1]; mn <= sw[2]; mn++){
+            if(tryClock(gw, Math.floor(mn / 60), mn % 60)){ found = true; break; }
           }
-        } catch(e){}
+        }
       }
     }
   }
   return matches;
+
+  function pillarsAt(gd, mn){
+    var th = Math.floor(mn / 60), tm = mn % 60;
+    try { return calcPillars(gd.y, gd.m, gd.d, hourMinToBranch(th, tm), 120, th, tm, 'sameDay'); } catch(e){ return null; }
+  }
+  function tryClock(gd, th, tm){
+    var p = pillarsAt(gd, th * 60 + tm);
+    if(p && p.stems[0]===ys[0] && p.branches[0]===ys[1] &&
+       p.stems[1]===ms[0] && p.branches[1]===ms[1] &&
+       p.stems[2]===ds[0] && p.branches[2]===ds[1] &&
+       p.stems[3]===hs[0] && p.branches[3]===hs[1]){
+      matches.push({ year:gd.y, month:gd.m, day:gd.d, hour:th, minute:tm });
+      return true;
+    }
+    return false;
+  }
 }

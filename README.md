@@ -4,7 +4,7 @@
 
 把传统八字命理用现代代数语言（循环群、向量空间、线性映射、参数扰动）形式化描述，并实现为一套可在浏览器中运行、可被测试套件回归验证的算法。配套学术风格的形式化分析文档共八章。
 
-**作者**：[hotcan](https://github.com/hotcan) · MIT License · v2.2 (2026-04)
+**作者**：[hotcan](https://github.com/hotcan) · MIT License · v2.3.4 (2026-12)
 
 ---
 
@@ -45,10 +45,11 @@ open http://localhost:8765/中华命理学的形式化分析.html  # 形式化�
 
 ```
 .
-├── bazi-core.js                    # 核心引擎（~4400 行）— 排盘、五行向量、用神、大运流年
+├── bazi-core.js                    # 核心引擎（~4600 行）— 排盘、五行向量、用神、大运流年、合婚
 ├── destiny.html                    # 主分析页面 — 22 节命盘报告
 ├── index.html                      # 出生信息输入页
 ├── match.html                      # 合婚分析页面
+├── theme.css                       # 三个页面共用的主题样式
 ├── 中华命理学的形式化分析.html         # 形式化框架文档（八章 + 附录）
 ├── test/                           # 测试套件 (230+ 检查点)
 │   ├── test-suite.js              # 29 盘基础覆盖
@@ -58,7 +59,8 @@ open http://localhost:8765/中华命理学的形式化分析.html  # 形式化�
 │   ├── test-corner.js             # 21 项基础边界
 │   ├── test-corner2.js            # 21 项时间/对称边界
 │   ├── test-corner3.js            # 17 项深度构造
-│   └── ...                         # 历史调试脚本
+│   └── test-fixes-v2.3.js         # v2.3 修复回归（真太阳时跨日、晚子时、合局化成）
+├── log-api/                        # 访客日志 Azure Function（服务端写表，页面不含凭据）
 ├── LICENSE                         # MIT
 └── README.md                       # 本文件
 ```
@@ -69,7 +71,7 @@ open http://localhost:8765/中华命理学的形式化分析.html  # 形式化�
 
 | 模块 | 实现位置 | 说明 |
 |----|----|----|
-| 真太阳时修正 | `bazi-core.js` §3 | 经度差 + 均时差（EoT）+ 夏令时（1986-91 中国 DST） |
+| 法定时间 / 真太阳时 | `bazi-core.js` §2b–§3 | 内地夏令时（1919、1940–49、1986–91）+ 港澳台历史时制 → 经度差 + 均时差（EoT） |
 | 晚子时派别 | `bazi-core.js` `lateZiMode` | 归本日 / 子初换日 两派显式选择 |
 | 五行向量 V | §3 `calcWxVector` | 位置权重 $\lambda^T, \lambda^D$ + 空亡折损 $\varepsilon$ |
 | 合冲刑害 | §4 `detectDzRelations` + `applyDzEffects` | 冲战三级（将/臣/众）+ 刑 0.92 + 害 0.9 + 合化 |
@@ -89,11 +91,13 @@ open http://localhost:8765/中华命理学的形式化分析.html  # 形式化�
 ```bash
 cd test
 node test-suite.js           # 29 盘基础（包含曾国藩、宋庆龄等历史盘四柱验证）
+node test-suite2.js          # 32 盘 F 综分布、起运合理性
 node test-suite3.js          # 100 盘随机大样本（种子 2026 可复现）
 node test-hour-pillar.js     # 1900-2000 年随机 100 盘时柱独立验证
 node test-corner.js          # 21 项边界 case
 node test-corner2.js         # 21 项时间对称性
 node test-corner3.js         # 17 项深度构造（古代/未来/全同柱）
+node test-fixes-v2.3.js      # v2.3 修复回归
 ```
 
 测试覆盖 230+ 检查点，包括：

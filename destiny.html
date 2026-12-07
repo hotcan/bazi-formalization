@@ -15,39 +15,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px 30px;margin:16px 0;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
 .subtitle{text-align:center;color:var(--sub);font-size:.92em;margin-bottom:20px}
 
-/* ═══ Hero Section (not used but kept for compat) ═══ */
-.hero{background:linear-gradient(135deg,#0b1120 0%,#1a2444 60%,#0d1a3a 100%);position:relative;overflow:hidden;padding:60px 24px 80px;text-align:center;margin-bottom:-40px}
-.hero::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 30% 50%,rgba(0,102,255,0.08) 0%,transparent 50%),radial-gradient(ellipse at 70% 30%,rgba(180,160,100,0.06) 0%,transparent 50%);pointer-events:none}
-.hero::after{content:'';position:absolute;bottom:0;left:0;right:0;height:80px;background:linear-gradient(to top,var(--bg),transparent);pointer-events:none}
-.hero h1{color:#fff;font-size:2.6rem;font-weight:900;letter-spacing:0.12em;margin-bottom:12px;position:relative;text-shadow:0 2px 20px rgba(0,0,0,0.3)}
-.hero .subtitle{color:rgba(255,255,255,0.6);font-size:1rem;letter-spacing:0.3em;font-weight:300;margin-bottom:0;position:relative}
-.hero-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);border-radius:20px;padding:6px 16px;font-size:.78rem;color:rgba(255,255,255,0.7);margin-bottom:20px;position:relative;backdrop-filter:blur(8px)}
-.hero-badge::before{content:'';width:6px;height:6px;background:#4ade80;border-radius:50%;animation:pulse-dot 2s infinite}
-@keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
-
-/* ═══ Input Card ═══ */
-.input-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:36px 36px 30px;position:relative;z-index:2;box-shadow:0 8px 32px rgba(0,0,0,0.08),0 1px 3px rgba(0,0,0,0.04)}
-.section-title{font-size:1.05rem;font-weight:600;color:var(--accent);margin:0 0 20px;padding-bottom:10px;border-bottom:2px solid var(--accent2);display:inline-block}
-
-/* Input form */
-.form-row{display:flex;gap:14px;margin:0 0 16px;flex-wrap:wrap}
-.form-row .form-group{flex:1;min-width:0}
-.form-group{display:flex;flex-direction:column}
-.form-group label{font-size:.82em;font-weight:600;color:var(--sub);margin-bottom:6px;letter-spacing:0.02em}
-.form-group input,.form-group select{padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:.95em;font-family:inherit;background:#fafbfd;color:var(--text);transition:all .2s;width:100%}
-.form-group input:focus,.form-group select:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px rgba(0,102,255,0.1);background:#fff}
-.form-group input::placeholder{color:#c0c4cc}
-.form-group-small{flex:0 0 80px!important}
-
-/* Radio group */
-.radio-group{display:flex;gap:10px;margin-top:2px}
-.radio-group label{display:flex;align-items:center;gap:6px;padding:8px 16px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;font-size:.92em;font-weight:500;transition:all .2s;background:#fafbfd;margin-bottom:0}
-.radio-group label:hover{border-color:#a0a8b8}
-.radio-group input[type="radio"]{display:none}
-.radio-group input[type="radio"]:checked+label{border-color:var(--accent2);background:rgba(0,102,255,0.04);color:var(--accent2);box-shadow:0 0 0 3px rgba(0,102,255,0.08)}
-.radio-indicator{width:16px;height:16px;border:2px solid var(--border);border-radius:50%;position:relative;transition:all .2s;flex-shrink:0}
-.radio-group input[type="radio"]:checked+label .radio-indicator{border-color:var(--accent2)}
-.radio-group input[type="radio"]:checked+label .radio-indicator::after{content:'';position:absolute;top:3px;left:3px;width:6px;height:6px;background:var(--accent2);border-radius:50%}
+/* Buttons */
 
 .btn{display:block;width:100%;max-width:360px;margin:28px auto 0;padding:14px 0;background:var(--accent2);color:#fff;border:none;border-radius:12px;font-size:1.05em;font-family:inherit;cursor:pointer;letter-spacing:2px;font-weight:600;transition:all .25s;box-shadow:0 4px 16px rgba(0,102,255,0.2)}
 .btn:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,102,255,0.3);background:#0055dd}
@@ -55,18 +23,6 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
 .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
 .btn-secondary{background:linear-gradient(135deg,#374151,#4b5563);box-shadow:0 4px 16px rgba(0,0,0,0.15)}
 .btn-secondary:hover{background:linear-gradient(135deg,#2d3748,#3f4a5c);box-shadow:0 8px 32px rgba(0,0,0,0.2)}
-.divider-line{height:1px;background:var(--border);margin:18px 0}
-.form-hint{font-size:.78em;color:#9ca3af;margin-top:4px}
-.time-sep{font-size:1.2em;color:var(--sub);align-self:center;padding-top:20px}
-
-/* Five Element decorative icons */
-.wx-icons{display:flex;justify-content:center;gap:18px;margin:18px 0 6px}
-.wx-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.82em;font-weight:700;color:#fff;opacity:0.9}
-.wx-icon:nth-child(1){background:#2d8a4e}
-.wx-icon:nth-child(2){background:#d94f4f}
-.wx-icon:nth-child(3){background:#b8922e}
-.wx-icon:nth-child(4){background:#7a7a7a}
-.wx-icon:nth-child(5){background:#2e6bc5}
 
 /* Pillar display */
 .pillar-row{display:flex;justify-content:center;gap:14px;margin:16px 0}
@@ -91,7 +47,6 @@ tr:hover{background:#eef2ff}
 .gauge{flex:1;height:26px;background:#e5e7eb;border-radius:13px;overflow:hidden;position:relative}
 .gauge-fill{height:100%;border-radius:13px;transition:width .8s}
 .gauge-label{font-size:.85em;min-width:80px;text-align:right;font-weight:500}
-.gauge-val{font-size:.85em;min-width:60px;font-weight:bold}
 
 /* Five element horizontal bars */
 .wx-hbars{margin:12px 0}
@@ -100,8 +55,6 @@ tr:hover{background:#eef2ff}
 .wx-hbar .hb-track{flex:1;height:22px;background:#f1f5f9;border-radius:11px;overflow:hidden;position:relative}
 .wx-hbar .hb-fill{height:100%;border-radius:11px;transition:width .6s;min-width:2px}
 .wx-hbar .hb-val{width:50px;font-size:.85em;font-weight:700;text-align:right}
-.wx-compare{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:16px 0}
-.wx-compare>div{min-width:0}
 
 /* Step section styling */
 .step-section{margin:24px 0}
@@ -124,15 +77,6 @@ tr:hover{background:#eef2ff}
 .tip-box .tip-src{color:#7eb8ff;font-style:italic;font-size:.9em;display:inline-block;margin:2px 0}
 .tip-box .tip-note{color:#a0a8b8;font-size:.88em;display:inline-block;margin-top:2px}
 
-/* Five element bars (legacy vertical - kept for compat) */
-.wx-bars{display:flex;gap:10px;margin:12px 0}
-.wx-bar{flex:1;text-align:center}
-.wx-bar .bar-outer{height:120px;background:#f1f5f9;border-radius:8px;position:relative;overflow:hidden}
-.wx-bar .bar-inner{position:absolute;bottom:0;width:100%;border-radius:8px;transition:height .6s}
-.wx-bar .bar-label{font-size:.78em;color:var(--sub);margin-top:4px;font-weight:500}
-.wx-bar .bar-val{font-size:.82em;font-weight:bold;margin-top:2px}
-.wx-colors{--c0:#2d8a4e;--c1:#d94f4f;--c2:#b8922e;--c3:#7a7a7a;--c4:#2e6bc5}
-
 /* Chart container */
 .chart-wrap{position:relative;margin:20px 0;background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.04),0 8px 32px rgba(0,0,0,0.06)}
 .chart-wrap canvas{display:block;margin:0 auto;cursor:crosshair}
@@ -145,14 +89,6 @@ tr:hover{background:#eef2ff}
 .tooltip .tt-year{font-weight:bold;color:var(--accent);margin-bottom:6px;font-size:1.05em}
 .tooltip .tt-row{display:flex;justify-content:space-between;gap:12px}
 .tooltip .tt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
-
-/* Tabs */
-.tab-bar{display:flex;border-bottom:2px solid var(--border);margin-bottom:16px;overflow-x:auto;gap:4px}
-.tab-btn{padding:10px 20px;border:none;background:none;font-family:inherit;font-size:.9em;color:var(--sub);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all .2s;border-radius:8px 8px 0 0;font-weight:500}
-.tab-btn:hover{background:rgba(0,102,255,0.04);color:var(--text)}
-.tab-btn.active{color:var(--accent2);border-bottom-color:var(--accent2);font-weight:700;background:rgba(0,102,255,0.04)}
-.tab-panel{display:none}
-.tab-panel.active{display:block}
 
 /* Luck period timeline */
 .luck-timeline{display:flex;overflow-x:auto;gap:0;margin:12px 0;padding-bottom:8px}
@@ -174,19 +110,10 @@ tr:hover{background:#eef2ff}
 .destiny-header .info-text{font-size:.88em;color:var(--sub);text-align:center;flex:1}
 
 @media(max-width:640px){
-  .hero{padding:40px 16px 60px}
-  .hero h1{font-size:1.8rem}
-  .form-row{flex-wrap:wrap}
-  .form-row .form-group{min-width:calc(50% - 10px)}
-  .form-group-small{flex:0 0 60px!important;min-width:60px!important}
-  .input-card{padding:24px 20px 20px;margin:0 8px}
   .pillar-row{gap:6px}
   .pillar{min-width:65px}
   .pillar .pt,.pillar .pb{font-size:1.2em;padding:6px 10px}
   h1{font-size:1.4em}
-  .wx-icons{gap:10px}
-  .wx-icon{width:30px;height:30px;font-size:.72em}
-  .radio-group{flex-wrap:wrap}
   .destiny-header{flex-direction:column;align-items:flex-start}
 }
 @media print{
@@ -200,7 +127,7 @@ tr:hover{background:#eef2ff}
   h1{font-size:18pt}
 }
 </style>
-<link rel="stylesheet" href="theme.css?v=20261203">
+<link rel="stylesheet" href="theme.css?v=20261207">
 </head>
 <body>
 
@@ -237,7 +164,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207e"></script>
+<script src="bazi-core.js?v=20261207g"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -613,15 +540,7 @@ function drawChart(){
     g.save();
     g.beginPath();
     g.moveTo(xS(fArr[0].yr), y0line);
-    for(var i=0;i<fArr.length;i++){
-      var x=xS(fArr[i].yr), y=yF(Math.max(0, fArr[i].val));
-      if(i===0) g.lineTo(x,y);
-      else {
-        var p0=fArr[Math.max(i-1,0)], p1=fArr[i];
-        var x0=xS(p0.yr),y0p=yF(Math.max(0,p0.val)),x1=xS(p1.yr),y1p=yF(Math.max(0,p1.val));
-        g.lineTo(x1, y1p);
-      }
-    }
+    for(var i=0;i<fArr.length;i++) g.lineTo(xS(fArr[i].yr), yF(Math.max(0, fArr[i].val)));
     g.lineTo(xS(fArr[fArr.length-1].yr), y0line);
     g.closePath();
     var gradP = g.createLinearGradient(0,M.t,0,y0line);
@@ -764,17 +683,6 @@ function renderHBars(V, label, maxV){
   return html;
 }
 
-function renderWxBars(V, Vstar, label1, label2){
-  var maxV = 0;
-  for(var i=0;i<5;i++) maxV = Math.max(maxV, V[i], Vstar?Vstar[i]:0);
-  if(maxV<1) maxV=1;
-  var html = '<div class="wx-compare">';
-  html += renderHBars(V, label1||'原始五行向量 V', maxV);
-  if(Vstar) html += renderHBars(Vstar, label2||'月令修正 V*', maxV);
-  html += '</div>';
-  return html;
-}
-
 function renderStrengthGauge(str){
   var pct = (str.r*100).toFixed(1);
   var color = str.r>0.55?'#e74c3c':(str.r<0.45?'#2980b9':'#27ae60');
@@ -791,10 +699,8 @@ function renderDaYunTimeline(daYun, pillars){
   var transitDates = calcPreciseTransitDates(pillars, daYun, pillars.yearForPillar || 2000);
 
   var html = '<div class="luck-timeline">';
-  daYun.periods.forEach(function(p, idx){
+  daYun.periods.forEach(function(p){
     var col = SS_COLOR[p.ss];
-    var td = transitDates[idx];
-    var transitStr = td ? td.transitDate : '';
     html += '<div class="luck-item">'+
       '<div class="li-age">'+(p.ageExact0!==undefined ? p.ageExact0.toFixed(1)+'–'+(p.ageExact0+10).toFixed(1) : p.age0+'–'+p.age1)+'岁<br>'+p.yr0+'–'+p.yr1+'</div>'+
       '<div class="li-gz" style="color:'+col+'">'+p.name+'</div>'+
@@ -997,74 +903,18 @@ function runCalculation(){
   // ── Step 1: Four Pillars ──
   var pillars = calcPillars(Y, M, D, hour, lon, hh, mm, lateZiMode, birthProvince);
 
-  // ── Step 2: Five Element Vector ──
-  var V = calcWxVector(pillars);
-
-  // ── Step 3: Monthly Correction ──
-  var mc = calcMonthlyCorrection(V, pillars.branches[1]);
-  var Vstar = mc.V;
-
-  // ── Step 3b: 合冲刑害修正 ──
-  var tgCombos = detectTianGanHe(pillars.stems);
-  var dzRels = detectDzRelations(pillars.branches);
-  var dzEffects = applyDzEffects(Vstar, pillars.branches, dzRels, pillars.stems, pillars.kongWang);
-  var Vmod = dzEffects.V;
-  var Vfinal = dzEffects.Vmc;
-
-  pillars.dayMasterWxOrig = pillars.dayMasterWx;
-  if(dzEffects.stemTransform[2]){
-    pillars.dayMasterWx = dzEffects.stemTransform[2].targetWx;
-    dzEffects.modNotes.push('★ 日主合化变身：'+WX[pillars.dayMasterWxOrig]+'→'+WX[pillars.dayMasterWx]+'，后续分析以'+WX[pillars.dayMasterWx]+'为日主五行');
-  }
-
-  // ── Step 3c: Hidden Pillars & 暗合补完 ──
-  var hiddenPillars = calcHiddenPillars(pillars);
-  var hiddenCombosResult = detectHiddenCombos(pillars.branches, hiddenPillars);
-  var hiddenCombos = hiddenCombosResult.notes;
-  var hiddenVDelta = hiddenCombosResult.vDelta;
-  // ★ 保存暗合前的快照，供 3c 表格/图显示"补完前"状态
-  var VmodPreHidden = Vmod.slice();
-  var VfinalPreHidden = Vfinal.slice();
-  // 将暗合增量叠加到 Vmod，再重算月令修正 Vfinal
-  var hasHiddenBoost = false;
-  for(var hw=0;hw<5;hw++){
-    if(hiddenVDelta[hw] > 0.001){
-      Vmod[hw] += hiddenVDelta[hw];
-      hasHiddenBoost = true;
-    }
-  }
-  if(hasHiddenBoost){
-    var ws_h = getSeasonWx(pillars.branches[1]);
-    for(var hw=0;hw<5;hw++){
-      var dist_h = (hw - ws_h + 5) % 5;
-      Vfinal[hw] = Math.max(0, Vmod[hw] * WANG_SHUAI_MUL[dist_h]);
-    }
-  }
-
-  // ── Step 4a: Temperature ──
-  var temp = calcTemperature(pillars);
-
-  // ── Step 4b: Day Master Strength ──
-  var strength = calcDayMasterStrength(Vfinal, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang, !!(dzEffects.branchTransform && dzEffects.branchTransform[1]));
-  var gammaVec = calcGammaVector(pillars.branches);
-
-  // ── Step 6: Pattern ──
-  var pattern = determinePattern(pillars, pillars.dayMaster);
-
-  // ── Step 7: Useful God ──
-  var usefulGod = selectUsefulGod(pillars.dayMasterWx, strength.r, Vfinal, mc.ws, temp.H, strength.hasRoot, pillars.stems, pillars.branches);
-
-  // ── Step 7b: Clarity Score ──
-  var clarity = calcClarity(pillars, Vfinal, usefulGod, strength, dzEffects);
-  var yyPos = calcYinYangPosition(pillars);
-  var sourceFlow = calcSourceFlow(pillars, Vfinal, usefulGod);
-  var enYuan = calcEnYuan(pillars, usefulGod, strength);
-
-  // ── Step 8b: Life Events ──
-  var lifeEvents = generateLifeEvents(pillars, dzEffects, strength, gender, hiddenPillars);
-
-  // ── Step 9: Major Luck Periods ──
-  var daYun = calcDaYun(pillars, gender, Y);
+  // ── Step 2-9: 分析流水线（与合婚共用 analyzeChart，见 bazi-core.js）──
+  var chart = analyzeChart(pillars, gender, Y);
+  var V = chart.V, mc = chart.mc;
+  var tgCombos = chart.tgCombos, dzRels = chart.dzRels, dzEffects = chart.dzEffects;
+  var Vfinal = chart.Vfinal;
+  var hiddenPillars = chart.hiddenPillars, hiddenCombos = chart.hiddenCombos.notes;
+  var hasHiddenBoost = chart.hasHiddenBoost;
+  var VmodPreHidden = chart.VmodPreHidden, VfinalPreHidden = chart.VfinalPreHidden;
+  var temp = chart.temp, strength = chart.strength, gammaVec = chart.gammaVec;
+  var pattern = chart.pattern, usefulGod = chart.usefulGod;
+  var clarity = chart.clarity, yyPos = chart.yyPos, sourceFlow = chart.sourceFlow, enYuan = chart.enYuan;
+  var lifeEvents = chart.lifeEvents, daYun = chart.daYun;
 
   // ── Step 10: Fortune Data ──
   var fortuneData = generateFortuneData(pillars, daYun, strength, usefulGod, gender, gammaVec);
@@ -1176,11 +1026,9 @@ function runCalculation(){
       var dmTg = pillars.dayMaster;
       // 日主意象：十干画面化
       var TG_IMAGE = ['参天大木','藤蔓花草','太阳/炉火','烛火/星辉','高山大地','田园沃土','顽金利剑','珠玉首饰','江河湖海','雨露溪流'];
-      var TG_IMAGE2 = ['需水润、忌金伐','需阳光、宜缠绕','需万物吸纳、忌云遮','需恰当引柴、忌风吹熄','需木疏通、忌过刚','需水养、忌过湿','需火炼、忌埋没','需水洗、忌火伤','需堤岸约束、忌泛滥','需聚而不散'];
       // 季节结构
       var monthWx = getSeasonWx(pillars.branches[1]);
       var dmWx = pillars.dayMasterWx;
-      var dmSeasonName = ['春','夏','长夏/秋','秋','冬'][monthWx];
       var isInSeason = (dmWx === monthWx);
       var isKeSeason = (wxKe(monthWx) === dmWx); // 季节克日主
       // 身强弱
@@ -1188,7 +1036,6 @@ function runCalculation(){
       var strKey = r<0.35?'weak':r>0.65?'strong':'medium';
       // 用神五行
       var useWx = usefulGod.candidates[0].w;
-      var useName = WX[useWx];
 
       // 生成一句话：「日主意象」 + 「生在某季的处境」 + 「用神的行动隐喻」
       var situationPart = '';
@@ -1540,15 +1387,13 @@ function runCalculation(){
   html += '<p>V<sub>原始</sub> → V<sub>合冲修正</sub> → V\'（月令旺衰修正 '+tipHtml('旺相休囚死','《五行大义》（隋·萧吉）系统论述五态：当令者旺、令生者相、生令者休、克令者囚、令克者死','古书定性排序明确：旺 > 相 > 休 > 囚 > 死。具体乘数 旺1.5/相1.2/休1.0/囚0.7/死0.5 为现代量化，古人只言"旺者有力、死者无力"。')+'）</p>';
 
   // ── 逐行计算表（每行一个五行，从左到右推导） ──
-  var WS_NAMES = ['旺','相','死','囚','休'];
-  var WS_COLORS = ['var(--red)','var(--green)','var(--metal)','var(--purple)','var(--sub)'];
   var mcWs = mc.ws;
   html += '<table style="font-size:.88em">';
   html += '<tr><th style="width:50px">五行</th><th>V原始</th><th>合冲Δ</th><th>V合冲</th><th>×月令<br><span style="font-weight:400;font-size:.85em">'+wsName+'旺</span></th><th>V\'</th></tr>';
   for(var w=0;w<5;w++){
     var delta = VmodPreHidden[w] - V[w];
     var dist = (w - mcWs + 5) % 5;
-    var wsState = WS_NAMES[dist];
+    var wsState = WANG_SHUAI_NAME[dist];
     var wsMul = WANG_SHUAI_MUL[dist];
     var deltaStr = (delta >= 0 ? '+' : '') + delta.toFixed(2);
     var deltaColor = delta > 0.01 ? 'var(--green)' : (delta < -0.01 ? 'var(--red)' : 'var(--sub)');
@@ -1597,7 +1442,7 @@ function runCalculation(){
       var distN = (note.wx - ws_note + 5) % 5;
       var mulN = WANG_SHUAI_MUL[distN];
       var effDelta = note.boost * mulN;
-      html += '· '+note.desc+' <span style="color:var(--sub)">→ 经月令×'+mulN.toFixed(1)+'（'+WS_NAMES[distN]+'），V\'实际增量 +'+effDelta.toFixed(2)+'</span><br>';
+      html += '· '+note.desc+' <span style="color:var(--sub)">→ 经月令×'+mulN.toFixed(1)+'（'+WANG_SHUAI_NAME[distN]+'），V\'实际增量 +'+effDelta.toFixed(2)+'</span><br>';
     }
     html += '</div>';
     html += renderHBars(Vfinal, '暗合补完后 V\'', maxFinal);
@@ -1619,7 +1464,6 @@ function runCalculation(){
   var wKeWo = (w0 + 3) % 5;
   var wWoKe = (w0 + 2) % 5;
   var wWoSheng = (w0 + 1) % 5;
-  var STAGE_NAMES_4a = ['长生','沐浴','冠带','临官','帝旺','衰','病','死','墓','绝','胎','养'];
   var PILLAR_LABELS = ['年支','月支','日支','时支'];
   var MW = (strength.monthWt !== undefined) ? strength.monthWt : 0.85; // 与引擎一致：月支空亡/合化时降为 0.55
   var GAMMA_WT = [(1-MW)/3, MW, (1-MW)/3, (1-MW)/3];
@@ -1641,7 +1485,7 @@ function runCalculation(){
     html += '<tr style="'+rowBg+'">';
     html += '<td style="font-weight:600">'+PILLAR_LABELS[gi]+(isMonth?' <span style="font-size:.78em;color:var(--accent2)">提纲</span>':'')+'</td>';
     html += '<td style="font-weight:700">'+DZ[br]+'</td>';
-    html += '<td>'+STAGE_NAMES_4a[stageIdx]+'</td>';
+    html += '<td>'+STAGE_NAME[stageIdx]+'</td>';
     html += '<td>'+gVal.toFixed(2)+'</td>';
     html += '<td>'+(wt*100).toFixed(0)+'%</td>';
     html += '<td style="font-weight:600">'+contrib.toFixed(3)+'</td>';
@@ -1698,7 +1542,6 @@ function runCalculation(){
   html += '</table></div>';
   html += '<h3>五行旺衰向量 γ̄ '+tipHtml('五行旺衰系数','《渊海子平》十二长生','每种五行的阳干代表在四柱地支的十二长生状态等权平均（每支25%）。γ̄ > 0.5 表示该五行在此命局较活跃，< 0.5 则较衰弱。此向量用于大运流年的动态旺衰修正。')+'</h3>';
   // ── γ̄ 分解表：每行一个五行，列出四支的十二长生及γ值 ──
-  var STAGE_NAMES_gv = ['长生','沐浴','冠带','临官','帝旺','衰','病','死','墓','绝','胎','养'];
   var YANG_STEMS_GV = [0, 2, 4, 6, 8]; // 甲丙戊庚壬
   html += '<div style="margin:8px 0;padding:10px 14px;background:rgba(178,58,46,0.03);border:1px solid rgba(178,58,46,0.12);border-radius:8px">';
   html += '<table style="font-size:.84em"><tr><th style="width:40px">五行</th>';
@@ -1714,7 +1557,7 @@ function runCalculation(){
       var gv = gammaVal(tw, br, false);
       rowSum += gv;
       var stgColor = gv >= 1.0 ? 'var(--red)' : (gv >= 0.7 ? 'var(--green)' : (gv <= 0.1 ? 'var(--sub)' : ''));
-      html += '<td><span style="'+(stgColor?'color:'+stgColor+';':'')+'">'+STAGE_NAMES_gv[stg]+'</span> <span style="font-size:.85em;opacity:.7">'+gv.toFixed(2)+'</span></td>';
+      html += '<td><span style="'+(stgColor?'color:'+stgColor+';':'')+'">'+STAGE_NAME[stg]+'</span> <span style="font-size:.85em;opacity:.7">'+gv.toFixed(2)+'</span></td>';
     }
     var avg = rowSum / 4;
     html += '<td style="font-weight:700">'+avg.toFixed(3)+'</td></tr>';
@@ -1872,7 +1715,7 @@ function runCalculation(){
     html += '</div>';
   }
 
-  var shenSha = calcShenSha(pillars);
+  var shenSha = chart.shenSha;
   shenShaLinkage(shenSha, pillars);
   html += '<h3>4e. 神煞 '+tipHtml('神煞','《三命通会》《协纪辨方书》','神煞是古人总结的一套"特殊标记"系统，标记命局中某些特殊的干支组合。比如"天乙贵人"代表容易遇到贵人帮助、"驿马"代表一生多奔波迁移、"桃花"代表异性缘旺。神煞是辅助参考，不能单独论断吉凶。')+'</h3>';
   if(shenSha.length > 0){
@@ -2209,11 +2052,7 @@ function runCalculation(){
     // 对齐 pre/post by wx
     var preByWx = {}; usefulGod.candidatesPreNature.forEach(function(c){ preByWx[c.w] = c; });
     var postByWx = {}; usefulGod.candidates.forEach(function(c){ postByWx[c.w] = c; });
-    // 注意：此处 candidates 已归一化。为展示绝对 p 变化，需用修正前 sum 反推修正后未归一化 p。
-    // 实际实现：在 bazi-core.js 中 candidates.p 已被 /=total 归一化过。
-    // 这里用归一化后的比值直接展示净变化。
-    var sumPost = 0;
-    usefulGod.candidates.forEach(function(c){ sumPost += c.p; });  // 归一化后应≈1
+    // candidates.p 在引擎中已归一化，这里直接展示归一化后的净变化
     html += '<table style="font-size:.88em"><tr><th>五行</th><th>修正前 p (归一)</th><th>修正后 p (归一)</th><th>Δ (净变化)</th></tr>';
     var allWx = {};
     usefulGod.candidatesPreNature.forEach(function(c){ allWx[c.w] = true; });
@@ -2269,7 +2108,6 @@ function runCalculation(){
     var dmWx = pillars.dayMasterWx;
     var wYinL = (dmWx + 4) % 5;
     var wShiShangL = (dmWx + 1) % 5;
-    var wCaiL = (dmWx + 2) % 5;
     var wGuanShaL = (dmWx + 3) % 5;
     var wBiL = dmWx;
     var wxColor = ['#2d8a4e','#d94f4f','#b7892e','#6aa0c8','#2e6bc5'];
@@ -2317,7 +2155,6 @@ function runCalculation(){
     var uniquePri = {};
     primaries.forEach(function(p){uniquePri[p]=true;});
     var diverge = Object.keys(uniquePri).length > 1;
-    var finalMatches = methods.filter(function(m){return !m.isFinal;}).every(function(m){return m.recs.indexOf(finalWx) >= 0;});
 
     var boxColor = diverge ? '#f59e0b' : '#10b981';
     var headerText = diverge ? '⚠️ 多法分歧 — 以下各法建议不同，最终按格局保护/真神优先级取' + WX[finalWx] : '✅ 多法一致 — 各法首选收敛到 ' + WX[finalWx];

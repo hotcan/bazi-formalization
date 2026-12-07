@@ -11,7 +11,8 @@ var CASES = [
   { name:'A1·曾国藩 1811-11-26 04:00', y:1811, m:11, d:26, h:4, mm:0, lon:112, gender:1, mode:'sameDay',
     expect: { pillars:'辛未 己亥 丙辰 庚寅' } },
   { name:'A2·宋庆龄 1893-01-27 03:00', y:1893, m:1, d:27, h:3, mm:0, lon:121, gender:0, mode:'sameDay',
-    expect: { pillars:'壬辰 癸丑 癸酉 甲寅' } },
+    // 公历 1893-01-27 为甲子日（以 2000-01-01 戊午日按儒略日独立推得）；真太阳时约 02:52 → 乙丑时
+    expect: { pillars:'壬辰 癸丑 甲子 乙丑' } },
   { name:'A3·蒋介石 1887-10-31 12:00', y:1887, m:10, d:31, h:12, mm:0, lon:121, gender:1, mode:'sameDay',
     expect: { pillars:'丁亥 庚戌 己巳 庚午' } },
 
