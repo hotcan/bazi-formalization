@@ -59,6 +59,7 @@ open http://localhost:8765/中华命理学的形式化分析.html  # 形式化�
 │   ├── test-corner.js             # 21 项基础边界
 │   ├── test-corner2.js            # 21 项时间/对称边界
 │   ├── test-corner3.js            # 17 项深度构造
+│   ├── test-geju.js               # 格局判定（取格/成败/清浊）与特殊格局结构条件
 │   └── test-fixes-v2.3.js         # v2.3 修复回归（真太阳时跨日、晚子时、合局化成）
 ├── log-api/                        # 访客日志 Azure Function（服务端写表，页面不含凭据）
 ├── LICENSE                         # MIT
@@ -77,7 +78,8 @@ open http://localhost:8765/中华命理学的形式化分析.html  # 形式化�
 | 合冲刑害 | §4 `detectDzRelations` + `applyDzEffects` | 冲战三级（将/臣/众）+ 刑 0.92 + 害 0.9 + 合化 |
 | 月令旺衰 | §5 `calcWxVector` 内 | 旺/相/死/囚/休 五档 (1.5/1.2/0.5/0.7/1.0) |
 | 日主旺衰 $r^*$ | `calcDayMasterStrength` | 月令动态权重 0.85/0.55 + 燥土脆金修正 |
-| 用神选取 | `selectUsefulGod` | 扶抑+调候+泄秀+印旺夺食+相战通关+从格+十干性情 |
+| 格局判定 | `determinePattern` | 子平取格 + 成败救应 + 有力 + 清浊（成/败中有救/败/不成格/格局不清） |
+| 用神选取 | `selectUsefulGod` | 扶抑+调候+泄秀+印旺夺食+相战通关+从格（含结构条件）+十干性情 |
 | 真假神分型 | `selectUsefulGod` | true / trueMinor / halfTrue / structural / weak / defect |
 | 源流气-力评估 | `calcSourceFlow` | 节点质量分（透干+占比）→ 拓扑分扣减 |
 | 大运起法 | `calcDaYun` | 3天=1岁 + 节气精确到分钟 |
@@ -97,6 +99,7 @@ node test-hour-pillar.js     # 1900-2000 年随机 100 盘时柱独立验证
 node test-corner.js          # 21 项边界 case
 node test-corner2.js         # 21 项时间对称性
 node test-corner3.js         # 17 项深度构造（古代/未来/全同柱）
+node test-geju.js            # 格局判定典型盘 + 6000 盘抽样不变量
 node test-fixes-v2.3.js      # v2.3 修复回归
 ```
 
@@ -120,7 +123,7 @@ node test-fixes-v2.3.js      # v2.3 修复回归
 3. **第三章** 五行生克与四时旺衰（月令五档、十二长生）
 4. **第四章** 干支合冲刑害（冲战三级、刑害量化）
 5. **第五章** 日主强弱与用神（10 小节：扶抑/调候/泄秀/印旺夺食/相战通关/特殊格局/十干性情/真假神分型/源流评估）
-6. **第六章** 十神与格局（10 正格气质画像）
+6. **第六章** 十神与格局（取格、成败救应、清浊；成格者的气质画像）
 7. **第七章** 大运与流年（软饱和 + 置信区间）
 8. **第八章** 论命算法（六步流程图）
 9. **附录** 符号总表（A.1-A.4，约 50 个数学符号）

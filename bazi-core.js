@@ -2186,40 +2186,170 @@ function generateLifeEvents(pillars, dzEffects, strength, gender, hiddenPillars)
 // §7 PATTERN & USEFUL GOD
 // ══════════════════════════════════════
 
-function determinePattern(pillars, t0) {
-  var d_month = pillars.branches[1];
-  var cg = CANG_GAN[d_month];
-  var mainStem = cg[0].t;
-  var mainSS = shiShen(t0, mainStem);
+// 格局判定（论文 §6.4）：《子平真诠》"八字用神，专求月令"——
+//   一、取格：月令藏干透出者为格（本气优先）；四正之月本气不透亦可取；四生、四库之月藏干皆不透，
+//       又无会局，则格局不清。月令临日主之禄、刃，或本气为比劫，为建禄 / 阳刃 / 月劫格，另取财官食伤为用。
+//   二、成败救应：格有相神（官逢财印、杀逢食制印化、财逢官或食伤、印逢官杀……）方成；
+//       逢破格之神（伤官见官、比劫夺财、贪财坏印、枭神夺食……）为败，破格之神有制者为"败中有救"；
+//       年支或日支紧冲月令为格破（有合可解；时支隔位遥冲只作浊论）。
+//   三、有力：相神、救神须透干且通根（地支本气或中气同五行）；格神须通根；
+//       财官杀食伤之格，日主须有根或有印生扶，否则身不能任。
+//   四、清浊：成格之中，官杀混杂、财印相碍（年月贴邻）、格神被邻干合绊、月令冲而合解或遥冲、败而有救者为浊。
+// 返回 { name, ss, stem, special, source, status, grade, xiang, breaker, rescue, reasons, label }
+//   status: '成' | '救'(败中有救) | '败' | '不成'(有格神而无有力相神，或身不能任) | '不清'(月令不透)
+// 十神索引：0比 1劫 2食 3伤 4才 5财 6杀 7官 8枭 9印
+var PATTERN_XIANG_HINT = { '正官格': '财、印', '七杀格': '食伤、印', '正财格': '官、食伤、印', '偏财格': '官、食伤、印', '正印格': '官杀', '偏印格': '官杀', '食神格': '财、制杀', '伤官格': '财、印、驾杀' };
+function determinePattern(pillars, t0, rels, strength) {
+  var S = pillars.stems, B = pillars.branches, M = B[1], cg = CANG_GAN[M];
+  var OTH = [0, 1, 3]; // 年、月、时干（日干为日主本身）
+  var ss = function (t) { return shiShen(t0, t); };
+  var rooted = function (wx) {
+    for (var i = 0; i < 4; i++) { var c = CANG_GAN[B[i]]; for (var k = 0; k < c.length && k < 2; k++) if (tgWx(c[k].t) === wx) return true; }
+    return false;
+  };
+  var tou = function (set) { return OTH.filter(function (p) { return set.indexOf(ss(S[p])) >= 0; }); };
+  var has = function (set) { return tou(set).length > 0; };
+  var hasF = function (set) { return tou(set).some(function (p) { return rooted(tgWx(S[p])); }); }; // 透干且通根
+  var BI = [0, 1], SHI_SHANG = [2, 3], SHI = [2], SHANG = [3], CAI = [4, 5], SHA = [6], GUAN = [7], GUAN_SHA = [6, 7], YIN = [8, 9], XIAO = [8];
 
-  // 建禄格 / 阳刃格 优先判定 (定义5.12)
-  // 禄(临官): 甲寅 乙卯 丙巳 丁午 戊巳 己午 庚申 辛酉 壬亥 癸子
+  var res = { name: null, ss: null, stem: null, special: null, source: null, status: null, grade: null, xiang: [], breaker: [], rescue: [], reasons: [] };
+  // 禄(临官): 甲寅 乙卯 丙巳 丁午 戊巳 己午 庚申 辛酉 壬亥 癸子；阳刃(帝旺, 仅阳干): 甲卯 丙午 戊午 庚酉 壬子
   var LU_MAP = [2, 3, 5, 6, 5, 6, 8, 9, 11, 0];
-  // 阳刃(帝旺, 仅阳干): 甲卯 丙午 戊午 庚酉 壬子
   var YANG_REN_MAP = { 0: 3, 2: 6, 4: 6, 6: 9, 8: 0 };
-  if (mainSS === 0 || mainSS === 1) {
-    // 阳刃格优先于建禄格（阳刃力量更大）
-    if (t0 % 2 === 0 && YANG_REN_MAP[t0] === d_month) {
-      return { ss: mainSS, name: '阳刃格', stem: mainStem, special: '阳刃' };
+  var mainSS = ss(cg[0].t);
+
+  // ── 一、取格 ──
+  if (t0 % 2 === 0 && YANG_REN_MAP[t0] === M) {
+    res.name = '阳刃格'; res.special = '阳刃'; res.ss = 1; res.stem = t0 + 1; res.source = '月令为日主之刃';
+  } else if (LU_MAP[t0] === M) {
+    res.name = '建禄格'; res.special = '建禄'; res.ss = 0; res.stem = t0; res.source = '月令为日主之禄';
+  } else if (mainSS <= 1) {
+    res.name = '月劫格'; res.special = '月劫'; res.ss = mainSS; res.stem = cg[0].t; res.source = '月令本气为比劫';
+  } else {
+    var pick = -1;
+    for (var k = 0; k < cg.length && pick < 0; k++) {
+      if (ss(cg[k].t) > 1 && OTH.some(function (p) { return S[p] === cg[k].t; })) pick = k;
     }
-    if (LU_MAP[t0] === d_month) {
-      return { ss: mainSS, name: '建禄格', stem: mainStem, special: '建禄' };
-    }
-    // Check 透出算子: any hidden stem of month branch transparent in the four stems?
-    var otherStems = [pillars.stems[0], pillars.stems[1], pillars.stems[3]]; // exclude day master
-    for (var k = 0; k < cg.length; k++) {
-      if (otherStems.indexOf(cg[k].t) >= 0) {
-        var ss = shiShen(t0, cg[k].t);
-        if (ss !== 0 && ss !== 1) return { ss: ss, name: shiShenName(ss) + '格', stem: cg[k].t };
+    if (pick >= 0) {
+      res.stem = cg[pick].t; res.source = '月令' + ['本气', '中气', '余气'][pick] + TG[res.stem] + '透干';
+    } else if ([0, 3, 6, 9].indexOf(M) >= 0) {
+      res.stem = cg[0].t; res.source = '四正之月，本气' + TG[res.stem] + '不透亦取';
+    } else {
+      // 会局：月令参与完整三合/三会，取局之五行（以帝旺支本气为代表）
+      var ju = rels.filter(function (r) { return (r.type === '三合' || r.type === '三会') && r.idxs.indexOf(1) >= 0; })[0];
+      var WANG_D = [3, 6, -1, 9, 0]; // 木卯 火午 土无 金酉 水子
+      if (ju && WANG_D[ju.huaWx] >= 0 && ss(CANG_GAN[WANG_D[ju.huaWx]][0].t) > 1) {
+        res.stem = CANG_GAN[WANG_D[ju.huaWx]][0].t; res.source = '月令会成' + WX[ju.huaWx] + '局';
+      } else {
+        res.status = '不清';
+        res.reasons.push((M % 3 === 2 ? '四生' : '四库') + '之月（' + DZ[M] + '），藏干' + cg.map(function (c) { return TG[c.t]; }).join('') + '均未透出，格局不清');
+        return finishPattern(res);
       }
     }
-    // Fall back to 中气
-    if (cg.length > 1) {
-      var ss2 = shiShen(t0, cg[1].t);
-      return { ss: ss2, name: shiShenName(ss2) + '格', stem: cg[1].t };
-    }
+    res.ss = ss(res.stem);
+    res.name = SHI_SHEN[res.ss] + '格';
   }
-  return { ss: mainSS, name: shiShenName(mainSS) + '格', stem: mainStem };
+
+  // ── 二、成败救应 ──
+  var st = null; // 'broken' | 'rescued'
+  var bad = function (who, why, rescueSet, rescueName) {
+    res.breaker.push(who);
+    var ok = rescueSet && hasF(rescueSet);
+    if (ok) res.rescue.push(rescueName);
+    res.reasons.push(why + (rescueName ? (ok ? '，得' : '，无') + rescueName + '为救' : ''));
+    if (!ok) st = 'broken'; else if (st !== 'broken') st = 'rescued';
+  };
+  var xiang = function (set, nm) { if (hasF(set)) { res.xiang.push(nm); return true; } return false; };
+  var name = res.name, needBody = false;
+
+  if (name === '正官格') {
+    xiang(CAI, '财'); xiang(YIN, '印');
+    if (has(SHANG)) bad('伤官', '伤官见官', YIN, '印');
+    needBody = true;
+  } else if (name === '七杀格') {
+    xiang(SHI_SHANG, '食伤制杀'); xiang(YIN, '印化杀');
+    if (!res.xiang.length) {
+      if (has(CAI)) bad('财', '财党七杀，杀无制化');
+      else res.reasons.push('七杀无食伤制、无印化');
+    }
+    needBody = true;
+  } else if (name === '正财格' || name === '偏财格') {
+    xiang(GUAN, '官'); xiang(SHI_SHANG, '食伤'); xiang(YIN, '印');
+    if (has(BI)) bad('比劫', '比劫夺财', GUAN_SHA.concat(SHI_SHANG), '官杀/食伤');
+    if (has(SHA)) bad('七杀', '财透七杀', SHI_SHANG, '食伤');
+    needBody = true;
+  } else if (name === '正印格' || name === '偏印格') {
+    xiang(GUAN_SHA, '官杀'); if (strength.r > 0.55) xiang(SHI_SHANG, '食伤');
+    // 印的分量 = 透干之印 + 地支本气为印者；印重（≥3）则财透反为相神（印多用财）
+    var yinN = tou(YIN).length + B.filter(function (b) { return YIN.indexOf(ss(CANG_GAN[b][0].t)) >= 0; }).length;
+    if (has(CAI)) { if (yinN >= 3) xiang(CAI, '财（印多用财）'); else bad('财', '贪财坏印', BI, '比劫'); }
+  } else if (name === '食神格') {
+    xiang(CAI, '财'); xiang(SHA, '制杀');
+    if (has(XIAO)) bad('偏印', '枭神夺食', CAI, '财');
+    if (has(CAI) && has(SHA)) bad('七杀', '食神生财露杀');
+    needBody = true;
+  } else if (name === '伤官格') {
+    xiang(CAI, '财'); xiang(YIN, '印'); xiang(SHA, '驾杀');
+    if (has(GUAN)) bad('正官', '伤官见官', YIN, '印');
+    needBody = true;
+  } else if (name === '阳刃格') {
+    if (xiang(GUAN_SHA, '官杀')) { if (has(GUAN) && has(SHANG)) bad('伤官', '刃格用官而伤官制官', YIN, '印'); }
+    else bad('', '阳刃无官杀制伏');
+  } else { // 建禄格 / 月劫格：取透出之财官杀食伤为用
+    if (hasF(GUAN)) {
+      if (has(CAI) || has(YIN)) res.xiang.push('官' + (has(CAI) ? '、财' : '、印'));
+      else res.reasons.push('禄劫用官而无财印相随');
+      if (has(SHANG)) bad('伤官', '用官逢伤', YIN, '印');
+    } else if (hasF(SHA)) {
+      if (!xiang(SHI_SHANG, '杀、食伤制')) bad('七杀', '禄劫用杀而无制');
+    } else if (hasF(CAI)) {
+      if (has(SHI_SHANG)) res.xiang.push('财、食伤'); else res.reasons.push('用财而无食伤相生，比劫分夺');
+    } else if (hasF(SHI_SHANG)) {
+      res.xiang.push('食伤');
+    } else bad('', '禄劫无财官食伤可用');
+  }
+
+  // 月令逢冲：年支、日支紧贴月令，冲之则格破；有合可解；时支隔日支遥冲，力缓，只作浊论
+  var chongJie = null;
+  var chong = rels.filter(function (r) { return r.type === '六冲' && (r.i === 1 || r.j === 1); });
+  if (chong.length) {
+    var heMonth = rels.some(function (r) { return (r.type === '六合' && (r.i === 1 || r.j === 1)) || ((r.type === '三合' || r.type === '三会') && r.idxs.indexOf(1) >= 0); });
+    var near = chong.map(function (r) { return r.i === 1 ? r.j : r.i; }).filter(function (o) { return o === 0 || o === 2; });
+    if (heMonth) chongJie = '月令逢冲而有合解';
+    else if (!near.length) chongJie = '时支遥冲月令';
+    else { st = 'broken'; res.breaker.push('冲'); res.reasons.push('月令' + DZ[M] + '逢' + (near[0] === 0 ? '年' : '日') + '支' + DZ[B[near[0]]] + '冲，格破'); }
+  }
+
+  // 有力：格神须通根；财官杀食伤之格，日主须有根或有印生扶
+  var weak = [];
+  if (!rooted(tgWx(res.stem))) weak.push('格神' + TG[res.stem] + '无根');
+  if (needBody && !strength.hasRoot && !hasF(YIN)) weak.push('日主无根，身不能任');
+
+  if (st === 'broken') res.status = '败';
+  else if (!res.xiang.length) {
+    res.status = '不成';
+    if (!res.reasons.length) res.reasons.push('无相神（' + (PATTERN_XIANG_HINT[name] || '财官食伤') + '）透干有根');
+  } else if (weak.length) { res.status = '不成'; res.reasons = res.reasons.concat(weak); }
+  else res.status = st === 'rescued' ? '救' : '成';
+
+  // ── 三、清浊（仅对成格 / 败中有救） ──
+  if (res.status === '成' || res.status === '救') {
+    var zhuo = [];
+    if (has(SHA) && has(GUAN) && name !== '阳刃格') zhuo.push('官杀混杂');
+    var ci = tou(CAI), yi = tou(YIN);
+    if (/财|印/.test(name) && (ci.indexOf(0) >= 0 && yi.indexOf(1) >= 0 || ci.indexOf(1) >= 0 && yi.indexOf(0) >= 0)) zhuo.push('财印相碍');
+    if (chongJie) zhuo.push(chongJie);
+    // 格神透于年干或月干，被另一干五合绊住
+    if ((S[0] === res.stem || S[1] === res.stem) && (S[0] - S[1] + 10) % 10 === 5) zhuo.push('格神被合');
+    res.grade = (zhuo.length || res.status === '救') ? '浊' : '清';
+    res.reasons = res.reasons.concat(zhuo);
+  }
+  return finishPattern(res);
+}
+function finishPattern(r) {
+  var tag = { '成': '成', '救': '败中有救', '败': '败', '不成': '不成格' }[r.status];
+  r.label = r.status === '不清' ? '格局不清' : r.name + '（' + tag + (r.grade ? '·' + r.grade : '') + '）';
+  return r;
 }
 
 // 评价向量零和约束 Σw = 0：候选（用神/喜神）归一化后正权重总和为 1，负权重总和必须为 −1。
@@ -2278,7 +2408,23 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   var wTop = 0;
   for (var w = 1; w < 5; w++) if (Vstar[w] > Vstar[wTop]) wTop = w;
   var yiDominant = (wTop === wShiShang || wTop === wCai || wTop === wGuanSha);
-  if (r < 0.15 && !hasRoot && yiDominant) {
+  // 结构条件（八字 = 四干 + 四支本气）：力量比例之外，特殊格局还须有相应的盘面结构
+  var mainWx = branches.map(function (b) { return tgWx(CANG_GAN[b][0].t); });
+  var eightWx = stems.map(tgWx).concat(mainWx);
+  var otherStemWx = [stems[0], stems[1], stems[3]].map(tgWx);
+  var rootedWx = function (wx) { return branches.some(function (b) { var c = CANG_GAN[b]; return tgWx(c[0].t) === wx || (c.length > 1 && tgWx(c[1].t) === wx); }); };
+  // 从格：年月时干不透印比，地支不藏印根（本气/中气），月令本气属异党（所从之势得令）
+  var congOK = !otherStemWx.some(function (wx) { return wx === w0 || wx === wYin; }) && !rootedWx(wYin) &&
+    (mainWx[1] === wShiShang || mainWx[1] === wCai || mainWx[1] === wGuanSha);
+  // 专旺：生于本方之月（曲直寅卯辰、炎上巳午未、从革申酉戌、润下亥子丑、稼穑辰戌丑未），
+  // 地支会成本气之方/局或三支以上本气同日主，且官杀不透干、不坐支
+  var FANG_OF_MONTH = [4, 4, 0, 0, 0, 1, 1, 1, 3, 3, 3, 4];
+  var inSeason = FANG_OF_MONTH[branches[1]] === w0 || (w0 === 2 && [1, 4, 7, 10].indexOf(branches[1]) >= 0);
+  var FANG_JU = [[[2, 3, 4], 0], [[5, 6, 7], 1], [[8, 9, 10], 3], [[11, 0, 1], 4], [[11, 3, 7], 0], [[2, 6, 10], 1], [[5, 9, 1], 3], [[8, 0, 4], 4]];
+  var hasFangJu = FANG_JU.some(function (g) { return g[1] === w0 && g[0].every(function (d) { return branches.indexOf(d) >= 0; }); });
+  var zhuanOK = inSeason && (hasFangJu || mainWx.filter(function (wx) { return wx === w0; }).length >= 3) &&
+    otherStemWx.indexOf(wGuanSha) < 0 && mainWx.indexOf(wGuanSha) < 0;
+  if (r < 0.15 && !hasRoot && yiDominant && congOK) {
     // 从格: 弃命从势，取最强五行为用神（仅在真正无根且异党最强时触发）
     var wMax = wTop;
     result.primary = wMax;
@@ -2307,7 +2453,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
     var secondName = (wMax === wShiShang) ? '(食伤生财)' : (wSecond === wShiShang ? '(泄秀生财)' : '(财生杀)');
     result.candidates = [{ w: wMax, p: 0.7, name: WX[wMax] + '(' + congType + '·从势)' }];
     if (wSecond !== result.enemy && wSecond !== wMax) result.candidates.push({ w: wSecond, p: 0.2, name: WX[wSecond] + secondName });
-  } else if (r > 0.85) {
+  } else if (r > 0.85 && zhuanOK) {
     // 专旺格: 顺势泄秀 (定义5.15)
     // 《滴天髓》："独象喜行财地，而财神要旺"
     var wangNames = ['曲直格', '炎上格', '稼穑格', '从革格', '润下格'];
@@ -2325,6 +2471,7 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   // 《滴天髓》原文："两气合而成象，象不可破也。"
   // 徐注："两气合而成象，谓干支各半，气势相均，有相生及相剋两类。"
   // 条件：(1) 两五行合计占总力量75%以上 (2) 两者比例不超过2:1 (3) 非特殊格局
+  //       (4) 八字（四干 + 四支本气）至少七位属这两行，且每行至少三位
   // 相生成象：木火通明、火土成慈、土金毓秀、金水相涵、水木清华
   // 相克成象：金木交战取火通关、木土相争取火泄木生土、水火既济取木通关…
   if (!result.specialPattern) {
@@ -2338,8 +2485,10 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
       var twoPct = s1.pct + s2.pct;
       var ratio12 = s2.v > 0 ? s1.v / s2.v : 99;
 
-      // 两神占总量75%以上，且比例在2:1以内
-      if (twoPct >= 0.75 && ratio12 <= 2.0 && ratio12 >= 0.5) {
+      // 两神占总量75%以上，且比例在2:1以内；结构上八字（四干 + 四支本气）至少七位属这两行、每行至少三位（"干支各半"）
+      var cnt1 = eightWx.filter(function (wx) { return wx === s1.w; }).length, cnt2 = eightWx.filter(function (wx) { return wx === s2.w; }).length;
+      var twoShape = cnt1 + cnt2 >= 7 && cnt1 >= 3 && cnt2 >= 3;
+      if (twoShape && twoPct >= 0.75 && ratio12 <= 2.0 && ratio12 >= 0.5) {
         var d12 = (s2.w - s1.w + 5) % 5;
         var xiangsheng = (d12 === 1 || d12 === 4); // 相生关系
         var xiangke = (d12 === 2 || d12 === 3);   // 相克关系
@@ -4208,7 +4357,7 @@ function analyzeChart(pillars, gender, Y) {
   var temp = calcTemperature(pillars);
   var str = calcDayMasterStrength(eff.Vmc, pillars.dayMasterWx, pillars.branches, pillars.dayMaster, temp.H, pillars.kongWang, !!(eff.branchTransform && eff.branchTransform[1]));
   var gammaVec = calcGammaVector(pillars.branches);
-  var pattern = determinePattern(pillars, pillars.dayMaster);
+  var pattern = determinePattern(pillars, pillars.dayMaster, dzRels, str);
   var ug = selectUsefulGod(pillars.dayMasterWx, str.r, eff.Vmc, mc.ws, temp.H, str.hasRoot, pillars.stems, pillars.branches);
   var clarity = calcClarity(pillars, eff.Vmc, ug, str, eff);
   var yyPos = calcYinYangPosition(pillars);

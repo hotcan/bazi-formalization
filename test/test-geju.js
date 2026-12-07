@@ -1,0 +1,64 @@
+// 格局判定（取格 / 成败救应 / 有力 / 清浊）与特殊格局结构条件
+var fs = require('fs');
+eval(fs.readFileSync('../bazi-core.js', 'utf8'));
+var issues = [];
+function assert(cond, tag, detail) { if (!cond) issues.push({ tag: tag, detail: detail }); }
+function chart(gz) { // '丁亥 庚戌 壬子 戊申'
+  var p = gz.split(' ');
+  return analyzeChart(mockPillars(p.map(function (x) { return TG.indexOf(x[0]); }), p.map(function (x) { return DZ.indexOf(x[1]); })), 1, 2000);
+}
+
+// ============ GA. 典型盘的判定 ============
+[
+  ['丁亥 庚戌 壬子 戊申', '七杀格（成·清）', '戌月本气戊透，庚印化杀'],
+  ['辛亥 丙申 辛巳 甲午', '月劫格（成·清）', '辛日申月为月劫，丙官有根、甲财相随'],
+  ['甲子 丁丑 庚寅 丙戌', '格局不清', '丑月己癸辛均不透'],
+  ['乙卯 戊子 甲午 甲子', '正印格（败）', '日支午冲月令子'],
+  ['癸卯 戊午 癸丑 乙卯', '偏财格（败中有救·浊）', '癸比夺财，戊官制劫'],
+  ['壬子 癸卯 戊申 己未', '正官格（不成格）', '日主无根，身不能任'],
+  ['甲子 己巳 戊辰 壬子', '建禄格', '戊禄在巳'],
+  ['甲子 庚午 戊辰 壬子', '阳刃格', '戊刃在午']
+].forEach(function (cs) {
+  var p = chart(cs[0]).pattern;
+  assert(p.label.indexOf(cs[1]) === 0, 'GA·' + cs[0] + ' 应为 ' + cs[1] + '（' + cs[2] + '）', { label: p.label, reasons: p.reasons });
+});
+
+// ============ GB. 结构不变量（抽样 6000 盘） ============
+(function () {
+  var seed = 12345, rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  var cnt = { '成': 0, '救': 0, '败': 0, '不成': 0, '不清': 0 }, sp = 0, N = 6000;
+  for (var n = 0; n < N; n++) {
+    var yN = Math.floor(rnd() * 60), mi = Math.floor(rnd() * 12), dN = Math.floor(rnd() * 60), h = Math.floor(rnd() * 12);
+    var ty = yN % 10, tm = ((ty % 5) * 2 + 2 + mi) % 10, td = dN % 10, th = ((td % 5) * 2 + h) % 10;
+    var c = analyzeChart(mockPillars([ty, tm, td, th], [yN % 12, (mi + 2) % 12, dN % 12, h]), 1, 2000);
+    var p = c.pattern, ug = c.usefulGod, w0 = c.pillars.dayMasterWx;
+    cnt[p.status]++;
+    var good = p.status === '成' || p.status === '救';
+    assert(cnt.hasOwnProperty(p.status), 'GB1·状态取值', p);
+    assert(good === (p.grade === '清' || p.grade === '浊'), 'GB2·只有成格/有救才分清浊', p);
+    assert(p.status !== '救' || (p.grade === '浊' && p.rescue.length > 0), 'GB3·败中有救必有救神且为浊', p);
+    assert((p.status === '不清') === (p.name === null), 'GB4·格局不清不立格名', p);
+    assert(!good || p.xiang.length > 0, 'GB5·成格必有相神', p);
+    assert(['比肩格', '劫财格'].indexOf(p.name) < 0, 'GB6·不出现比肩格/劫财格', p);
+    if (ug.specialPattern) sp++;
+    var oth = [ty, tm, th].map(tgWx);
+    if (ug.specialPattern && /^从[财杀儿势]?格$/.test(ug.specialPattern))
+      assert(!oth.some(function (wx) { return wx === w0 || wx === (w0 + 4) % 5; }), 'GB7·从格不透印比', ug.specialPattern);
+    if (ug.specialPattern && /^(曲直|炎上|稼穑|从革|润下)格$/.test(ug.specialPattern))
+      assert(oth.indexOf((w0 + 3) % 5) < 0, 'GB8·专旺不透官杀', ug.specialPattern);
+  }
+  // "成格者少"：成格 + 败中有救 应明显少于半数；特殊格局应罕见
+  var okPct = (cnt['成'] + cnt['救']) / N;
+  assert(okPct > 0.15 && okPct < 0.40, 'GB9·成格比例在 15%–40%', cnt);
+  assert(sp / N < 0.06, 'GB10·特殊格局 < 6%', sp / N);
+  console.log('抽样分布:', JSON.stringify(cnt), '特殊格局', (sp / N * 100).toFixed(1) + '%');
+})();
+
+console.log('格局判定测试');
+console.log('失败项:', issues.length);
+issues.forEach(function (x) {
+  console.log('  ✗', x.tag);
+  console.log('    ', JSON.stringify(x.detail).slice(0, 300));
+});
+console.log('─'.repeat(60));
+if (issues.length === 0) console.log('全部通过');

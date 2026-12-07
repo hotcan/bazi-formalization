@@ -164,7 +164,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207i"></script>
+<script src="bazi-core.js?v=20261207j"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -984,7 +984,7 @@ function runCalculation(){
     var hasDivergence = Object.keys(uniqMethod).length > 0;
 
     // 格局速读
-    var patternText = usefulGod.specialPattern || ((pattern && pattern.name) || '正格');
+    var patternText = usefulGod.specialPattern || pattern.label;
 
     // 行动建议（三条）
     var advices = [];
@@ -1012,7 +1012,7 @@ function runCalculation(){
       // 忌神行业按五行属性给出；若与格局画像推荐的才能方向重名（如食神格"教育型"），注明二者口径不同
       var PATTERN_TALENT_WORDS = {'食神格':['教育','文化','文艺','内容'],'伤官格':['教育','文化','文艺','媒体'],'正印格':['教育','文化'],'偏印格':['教育','文化'],'正官格':[],'七杀格':[]};
       var enemyInd = WX_INDUSTRY[usefulGod.enemy];
-      var talent = PATTERN_TALENT_WORDS[pattern && pattern.name] || [];
+      var talent = (pattern.status === '成' || pattern.status === '救') ? (PATTERN_TALENT_WORDS[pattern.name] || []) : []; // 画像只对成格显示
       var overlap = enemyInd.split('/').filter(function(x){ return talent.indexOf(x) >= 0; });
       advices.push('避开 <strong>'+enemyInd+'</strong>方向的重仓投入，'+enemyName+'旺之年低调为守'+
         (overlap.length ? '<br><span style="color:var(--sub);font-size:.88em">· 「'+overlap.join('/')+'」也出现在 4c '+pattern.name+'画像中：那里指才能类型，这里指行业的五行属性。可以发挥这方面才能，但不宜重资产押注于该行业本身。</span>' : ''));
@@ -1660,13 +1660,19 @@ function runCalculation(){
   }
   html += '</tr></table>';
 
-  html += '<h3>4c. 格局判定 '+tipHtml('格局','《子平真诠》格局篇','格局就是你命局的"类型标签"，由月支本气对应的十神来决定。比如月支本气是正官就叫"正官格"、是七杀就叫"七杀格"。不同格局有不同的成功路径和注意事项，就像不同的棋局有不同的最优走法。')+'</h3>';
-  html += '<div class="detail-box" style="text-align:center"><p class="big-val">'+pattern.name+'</p>';
-  if(pattern.special){
-    html += '<p>月支 '+DZ[pillars.branches[1]]+' 为日主 '+TG[pillars.dayMaster]+' 之'+pattern.special+'（'+shiShenName(pattern.ss)+'），以'+pattern.name+'论</p>';
+  html += '<h3>4c. 格局判定 '+tipHtml('格局','《子平真诠》','"八字用神，专求月令"：先看月支藏干哪一个透出天干，以它定格；再看有没有相神辅佐（如官逢财印、杀逢食制）、有没有破格之神（如伤官见官、比劫夺财），破格之神有制为"败中有救"；最后看清浊。相神、救神须透干且通根才算有力。古人说"成格者少"——大多数八字不成格或格局不清，这很正常，命局仍以用神来论。')+'</h3>';
+  var PATTERN_STATUS_COLOR = {'成':'var(--green, #059669)','救':'#b45309','败':'#dc2626','不成':'var(--sub)','不清':'var(--sub)'};
+  html += '<div class="detail-box" style="text-align:center"><p class="big-val" style="color:'+(PATTERN_STATUS_COLOR[pattern.status]||'inherit')+'">'+pattern.label+'</p>';
+  if (pattern.status === '不清') {
+    html += '<p>'+pattern.reasons[0]+'。不立格名，命局以用神论（见第 5 节）。</p>';
   } else {
-    html += '<p>月支 '+DZ[pillars.branches[1]]+' 本气 '+TG[pattern.stem]+'，对日主 '+TG[pillars.dayMaster]+' 十神为 '+shiShenName(pattern.ss)+'</p>';
+    html += '<p>取格：'+(pattern.special
+      ? '月支 '+DZ[pillars.branches[1]]+' 为日主 '+TG[pillars.dayMaster]+' 之'+pattern.special
+      : pattern.source+'，对日主 '+TG[pillars.dayMaster]+' 为'+shiShenName(pattern.ss))+' → '+pattern.name+'</p>';
+    html += '<p>相神：'+(pattern.xiang.length ? pattern.xiang.join('、') : '无（透干有根者）')+'</p>';
+    if (pattern.reasons.length) html += '<p style="font-size:.9em;color:var(--sub)">'+pattern.reasons.join('；')+'</p>';
   }
+  if (usefulGod.specialPattern) html += '<p style="font-size:.9em">另：本命力量结构合于特殊格局「<strong>'+usefulGod.specialPattern+'</strong>」，用神按特殊格局取。</p>';
   // ── 格局画像（《子平真诠》气质描述） ──
   var patternName = pattern.name || '';
   var isStrong = strength.r > 0.55;
@@ -1680,13 +1686,11 @@ function runCalculation(){
     '伤官格': { base:'叛逆的才华：创造力旺盛、规则感弱、对"应该怎样"有天然抵抗。伤官格是被低估的 MVP 类型，需要懂你的环境。', strong:'身强伤官——创造力+执行力双全，宜自主型事业、独立创作、技术专精。', weak:'身弱伤官——才华外显但易耗气，忌伤官见官，宜佩印护秀。' },
     '正印格': { base:'学问与庇荫：心性温厚、喜学习、有长辈或师长资源。正印格适合积累型事业（学术、专业、传承型岗位）。', strong:'身强印旺——学养深厚但易拖延，宜食伤泄秀把所学变成作品。', weak:'身弱得印——印是最好的救应，学习、贵人、专业认证是你的最优路径。' },
     '偏印格': { base:'偏门智慧：直觉强、对冷门领域敏感、常有独到见解。偏印格适合玄学、心理、技术、研究这类"小众但深"的领域。', strong:'身强枭神——独立思考能力极强但易孤僻，宜主动社交，避免完全内缩。', weak:'身弱偏印——灵感多但难转化，宜借财制印，把兴趣变成能变现的技能。' },
-    '比肩格': { base:'同行合伙型：独立、好面子、有领导潜质但不容易服人。比肩格适合团队共创、合伙创业、同业竞合。', strong:'身强比劫旺——自我意识强，忌争财夺权，宜往泄秀/制官方向发展。', weak:'身弱得比——兄弟姐妹/同道是你的稳定力量，宜合伙而非单干。' },
-    '劫财格': { base:'竞争型体质：行动力强、抗压高、但不宜涉赌/投机。劫财格在竞争环境里能发光，在安稳环境里反而容易内耗。', strong:'身强劫旺——争胜心强，宜去打硬仗的地方，避开平和的小池塘。', weak:'身弱得劫——劫财来帮身，但仍忌见比劫过旺夺财。' },
-    '羊刃格': { base:'锋芒毕露：能力强、敢作敢当、适合需要"狠劲"的岗位。羊刃格在军警、急诊、竞赛、极限运动等高强度领域最容易出头。', strong:'身强羊刃——锋芒太盛，宜正官/七杀来制衡。', weak:'身弱羊刃——刃不成器，反而成为情绪负担，宜在团队中找归属。' },
-    '阳刃格': { base:'锋芒毕露：能力强、敢作敢当、适合需要"狠劲"的岗位。羊刃格在军警、急诊、竞赛、极限运动等高强度领域最容易出头。', strong:'身强羊刃——锋芒太盛，宜正官/七杀来制衡。', weak:'身弱羊刃——刃不成器，反而成为情绪负担，宜在团队中找归属。' },
+    '阳刃格': { base:'锋芒毕露：能力强、敢作敢当、适合需要"狠劲"的岗位。阳刃格在军警、急诊、竞赛、极限运动等高强度领域最容易出头。', strong:'身强阳刃——锋芒太盛，宜正官/七杀来制衡。', weak:'身弱阳刃——刃不成器，反而成为情绪负担，宜在团队中找归属。' },
+    '月劫格': { base:'同道而行：月令比劫当令，性格独立、重义气，事业多靠自己打拼或与人合伙。月劫格贵在另取财官食伤为用，有所用则能把旺气化为成就。', strong:'身强月劫——精力充沛，宜见财官食伤来发挥，忌再逢比劫分夺。', weak:'身弱月劫——借同道之力扶身，宜合伙、宜团队，循序渐进。' },
     '建禄格': { base:'自立自强：月令临官禄地，根基扎实、靠本事吃饭，不喜依附。建禄格的发展多靠自身积累，祖荫较薄但后劲足。', strong:'身强建禄——自我驱动力强，宜见财官食伤来泄耗发挥，忌再逢比劫争夺。', weak:'身弱建禄——虽有禄根但力量不足，宜印比扶持，循序渐进。' }
   };
-  var portrait = PATTERN_PORTRAIT[patternName];
+  var portrait = (pattern.status === '成' || pattern.status === '救') ? PATTERN_PORTRAIT[patternName] : null; // 画像只对成格显示
   if (portrait) {
     var branchText = isStrong ? portrait.strong : (isWeak ? portrait.weak : '身强弱中和——' + patternName + '取中庸路径，灵活取用');
     html += '<div style="margin-top:12px;padding:10px 14px;background:rgba(168,131,74,0.05);border-radius:6px;text-align:left;font-size:.9em;line-height:1.7">';

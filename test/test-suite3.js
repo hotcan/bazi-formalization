@@ -115,7 +115,7 @@ console.log('');
 console.log('─ 异常检测 ─');
 console.log('  r* 极端 (<0.05 / >0.95):', issues.r_extreme.length);
 if (issues.r_extreme.length) issues.r_extreme.slice(0,5).forEach(function(x){ console.log('    ', x); });
-console.log('  格局缺失 (r 极端但未成特殊格局):', issues.pattern_missing.length);
+console.log('  r 极端但未成特殊格局（结构条件不合者按常规取用，属正常）:', issues.pattern_missing.length);
 if (issues.pattern_missing.length) issues.pattern_missing.slice(0,5).forEach(function(x){ console.log('    ', JSON.stringify(x)); });
 console.log('  H 极端 (|H|>30):', issues.temp_extreme.length);
 if (issues.temp_extreme.length) issues.temp_extreme.slice(0,3).forEach(function(x){ console.log('    ', JSON.stringify(x)); });
