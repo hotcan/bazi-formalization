@@ -381,7 +381,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207"></script>
+<script src="bazi-core.js?v=20261207b"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -430,7 +430,12 @@ function updateLunarMonths(){
   var y = parseInt(document.getElementById('inp-lunar-year').value);
   var sel = document.getElementById('inp-lunar-month');
   sel.innerHTML = '';
-  if(!y || y < 1901 || y > 2099){ sel.innerHTML='<option>--</option>'; return; }
+  if(!y || y < 1901 || y > 2099){
+    sel.innerHTML='<option value="">--</option>';
+    document.getElementById('inp-lunar-day').innerHTML='';
+    document.getElementById('lunar-solar-preview').textContent = y ? '农历年份需在 1901–2099 之间' : '';
+    return;
+  }
   var list = getLunarMonthList(y);
   list.forEach(function(item){
     var opt = document.createElement('option');
@@ -551,7 +556,7 @@ function runCalculation(){
     var isLeap = mVal.indexOf('L') >= 0;
     var lunarM = parseInt(mVal);
     var solar = lunarToSolar(lunarY, lunarM, lunarD, isLeap);
-    if(!solar){ alert('农历日期无效，请检查输入'); return; }
+    if(!solar){ alert((lunarY < 1901 || lunarY > 2099) ? '农历年份需在 1901–2099 之间' : '农历日期无效，请检查输入'); return; }
     Y = solar.year; M = solar.month; D = solar.day;
 
   } else {

@@ -214,7 +214,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
 </section>
 
 <!-- Shared Core Engine -->
-<script src="bazi-core.js?v=20261207"></script>
+<script src="bazi-core.js?v=20261207b"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -1213,8 +1213,8 @@ function runSynastry(){
   }
   if(!isValidSolarDate(Ym,Mm,Dm)||!isValidSolarDate(Yf,Mf,Df)){ alert('出生日期不存在，请检查输入（例如 2 月没有 30、31 日）'); return; }
 
-  var chartA = calcFullChart(Ym,Mm,Dm,hm,lonm,hhm,mmm,1);
-  var chartB = calcFullChart(Yf,Mf,Df,hf,lonf,hhf,mmf,0);
+  var chartA = calcFullChart(Ym,Mm,Dm,hm,lonm,hhm,mmm,1,undefined,document.getElementById('syn-prov-m').value);
+  var chartB = calcFullChart(Yf,Mf,Df,hf,lonf,hhf,mmf,0,undefined,document.getElementById('syn-prov-f').value);
 
   var result = calcSynastry(chartA, chartB);
   var html = renderSynastryResult(chartA, chartB, result);

@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207"></script>
+<script src="bazi-core.js?v=20261207b"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -307,9 +307,9 @@ function generateFortuneData(pillars, daYun, strength, usefulGod, gender, gammaV
   DIM_META.forEach(function(dm){ data[dm.key] = []; });
   data['fzong'] = [];
 
-  var seed = pillars.day.n * 137 + pillars.year.n;
-  var rng = function(){ seed=(seed*9301+49297)%233280; return seed/233280; };
-
+  // 各维度曲线全部由命理量决定，不含随机扰动：
+  //   大运天干十神 70% + 流年天干十神 20% + 流年地支本气十神 10%，
+  //   再按当年综合运势 F 做 ±6 分以内的整体提振/压低（运势好时各方面略受带动）
   var yr0 = daYun.periods[0].yr0;
   var yr1 = daYun.periods[daYun.periods.length-1].yr1;
 
@@ -327,28 +327,33 @@ function generateFortuneData(pillars, daYun, strength, usefulGod, gender, gammaV
 
     var n_flow = ((yr-4)%60+60)%60;
     var t_flow = n_flow%10;
+    var d_flow = n_flow%12;
     var ss_flow = shiShen(pillars.dayMaster, t_flow);
     var flowIsUseful = usefulGod.weights[tgWx(t_flow)] > 0;
-
     var flowAdj = mapTenGodToScores(ss_flow, w0, r, flowIsUseful);
 
-    DIM_META.forEach(function(dm){
-      var base = baseScores[dm.key] * 0.7 + flowAdj[dm.key] * 0.2;
-      var noise = (rng()-0.5)*16;
-      var val = Math.max(3, Math.min(97, Math.round(base + noise)));
+    var bq = CANG_GAN[d_flow][0].t; // 流年地支本气
+    var branchAdj = mapTenGodToScores(shiShen(pillars.dayMaster, bq), w0, r, usefulGod.weights[tgWx(bq)] > 0);
 
+    var fResult = calcYearFortune(yr, pillars, daYun, strength, usefulGod, gammaVec);
+    var fLift = fResult ? Math.max(-6, Math.min(6, fResult.F * 4)) : 0;
+
+    DIM_META.forEach(function(dm){
+      var yearPart = flowAdj[dm.key]*0.2 + branchAdj[dm.key]*0.1 + fLift;
+      var val = baseScores[dm.key]*0.7 + yearPart;
+
+      // 换运头两年与上一步大运平滑过渡
       var pos = (yr - curDY.yr0) / 10;
       if(pos < 0.2 && daYun.periods.indexOf(curDY) > 0){
         var prevDY = daYun.periods[daYun.periods.indexOf(curDY)-1];
         var prevBase = mapTenGodToScores(prevDY.ss, w0, r, usefulGod.weights[tgWx(prevDY.t)]>0);
         var blend = pos / 0.2;
-        val = Math.round(val * blend + (prevBase[dm.key]*0.7 + flowAdj[dm.key]*0.2 + noise) * (1-blend));
+        val = val * blend + (prevBase[dm.key]*0.7 + yearPart) * (1-blend);
       }
 
-      data[dm.key].push({yr:yr, val:val});
+      data[dm.key].push({yr:yr, val:Math.max(3, Math.min(97, Math.round(val)))});
     });
 
-    var fResult = calcYearFortune(yr, pillars, daYun, strength, usefulGod, gammaVec);
     if(fResult) data['fzong'].push({yr:yr, val:fResult.F});
   }
 
@@ -990,7 +995,7 @@ function runCalculation(){
   document.getElementById('header-info').textContent = headerInfo;
 
   // ── Step 1: Four Pillars ──
-  var pillars = calcPillars(Y, M, D, hour, lon, hh, mm, lateZiMode);
+  var pillars = calcPillars(Y, M, D, hour, lon, hh, mm, lateZiMode, birthProvince);
 
   // ── Step 2: Five Element Vector ──
   var V = calcWxVector(pillars);
@@ -1268,9 +1273,21 @@ function runCalculation(){
   var trueHH = adj.trueHH, trueMM = adj.trueMM;
   var trueBranch = adj.trueBranch;
 
-  html += '<p class="note" style="margin:0 0 10px;font-size:.88em">时间口径：输入的出生时间按出生地当时的<strong>法定钟表时间</strong>理解（中国即北京时间，夏令时期间为夏令时钟表时间）。系统依次做夏令时还原 → 经度差 → 均时差，得到真太阳时后再定时支与日柱。</p>';
+  html += '<p class="note" style="margin:0 0 10px;font-size:.88em">时间口径：输入的出生时间按出生地当时的<strong>法定钟表时间</strong>理解（内地即北京时间，1986–1991 夏令时期间为夏令时钟表时间；港澳台按当地当时的法定时间，含夏令时与战时时制）。系统依次做夏令时还原 → 经度差 → 均时差，得到真太阳时后再定时支与日柱。</p>';
 
-  if(adj.dst && adj.dst.isDST){
+  if(adj.dst && adj.dst.isDST && adj.dst.region){
+    var sh = adj.dst.shiftMin, offM = adj.dst.offsetMin;
+    var offTxt = 'UTC+' + Math.floor(offM/60) + ':' + ('0'+Math.round(offM%60)).slice(-2);
+    var shTxt = Math.abs(sh) % 1 ? Math.abs(sh).toFixed(1) : String(Math.abs(sh));
+    html += '<div class="detail-box" style="margin-bottom:14px;border-left:4px solid var(--red);background:#fff5f5">';
+    html += '<h4 style="color:var(--red)">⚠ 当地法定时间还原（'+adj.dst.region+'）</h4>';
+    if(sh > 0) html += '<p>该出生时刻'+adj.dst.region+'实行 '+offTxt+'（夏令时或战时时制），钟表时间比东八区标准时间快 '+shTxt+' 分钟。</p>';
+    else html += '<p>当时'+adj.dst.region+'尚未实行标准时间，钟表时间为当地平时（'+offTxt+'），比东八区标准时间慢 '+shTxt+' 分钟。</p>';
+    if(adj.dst.ambiguous) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨回时钟当晚出现两次，按第一次（仍在夏令时内）计算。</p>';
+    if(adj.dst.gap) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨快时钟当晚被跳过，按拨快前的时制计算。</p>';
+    html += '<p>钟表时间 <strong>'+(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+'</strong> → 标准时间 <strong>'+(adj.dst.stdHH<10?'0':'')+adj.dst.stdHH+':'+(adj.dst.stdMM<10?'0':'')+adj.dst.stdMM+'</strong>（'+(sh>0?'−':'+')+shTxt+' 分钟）</p>';
+    html += '</div>';
+  } else if(adj.dst && adj.dst.isDST){
     html += '<div class="detail-box" style="margin-bottom:14px;border-left:4px solid var(--red);background:#fff5f5">';
     html += '<h4 style="color:var(--red)">⚠ 夏令时修正 (1986–1991)</h4>';
     html += '<p>该出生日期处于中国夏令时期间，钟表时间比北京标准时间快1小时。</p>';
@@ -1286,7 +1303,7 @@ function runCalculation(){
   html += '<div><p>均时差 (EoT)：<strong>'+(adj.eot>=0?'+':'')+adj.eot.toFixed(1)+' 分钟</strong></p>';
   html += '<p>总修正：<strong>'+(adj.totalMin>=0?'+':'')+adj.totalMin.toFixed(1)+' 分钟</strong></p></div>';
   html += '</div>';
-  var stdLabel = (adj.dst && adj.dst.isDST) ? '标准时间' : '北京时间';
+  var stdLabel = (adj.dst && (adj.dst.isDST || adj.dst.region)) ? '标准时间' : '北京时间';
   var stdHHShow = (adj.dst && adj.dst.isDST) ? adj.dst.stdHH : hh;
   var stdMMShow = (adj.dst && adj.dst.isDST) ? adj.dst.stdMM : mm;
   html += '<p style="margin-top:8px">'+stdLabel+' <strong>'+(stdHHShow<10?'0':'')+stdHHShow+':'+(stdMMShow<10?'0':'')+stdMMShow+'</strong> → 真太阳时 <strong>'+(trueHH<10?'0':'')+trueHH+':'+(trueMM<10?'0':'')+trueMM+'</strong>';
@@ -1920,7 +1937,7 @@ function runCalculation(){
   html += '<div class="detail-box" style="text-align:center"><h4>命局寒暖总分 H</h4><p class="big-val" style="color:'+hColor+'">'+temp.H+'</p><p>'+temp.level+'</p>';
   if (temp.kwNotes && temp.kwNotes.length > 0) {
     html += '<div style="margin-top:8px;padding:6px 10px;background:rgba(124,58,237,0.06);border-left:3px solid #8b5a2b;border-radius:6px;text-align:left;font-size:.82em;color:var(--sub)">';
-    html += '<strong style="color:#8b5a2b">空亡折损（ε=0.1）</strong><br>';
+    html += '<strong style="color:#8b5a2b">空亡折损（ε=0.1；会合填实者不折损）</strong><br>';
     temp.kwNotes.forEach(function(n){ html += '· '+n+'<br>'; });
     html += '</div>';
   }

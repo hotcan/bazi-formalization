@@ -591,6 +591,59 @@ function chinaDST(Y, M, D, hh, mm) {
   return result;
 }
 
+// ══════════════════════════════════════
+// §2c 港澳台历史法定时间（夏令时、战时时制、早期地方平时）
+// ══════════════════════════════════════
+// 输入的出生时间按出生地当时的法定钟表时间理解。香港、澳门、台湾的法定时间与内地不同：
+//   香港 1904 年前为地方平时，1941–1945 有战时时制，1946–1979 多年实行夏令时；
+//   澳门 1904 年前为地方平时，1941–1945 战时时制，1946–1979 夏令时；
+//   台湾 1896 年前为地方平时，1937–1945 用日本时间（UTC+9），1946–1979 多年实行夏令时。
+// 内地 1986–1991 夏令时对港澳台不适用。
+// 数据取自 IANA 时区库（Asia/Hong_Kong、Asia/Macau、Asia/Taipei）：init 为最早的 UTC 偏移（分钟），
+// tr 每项为 [切换时刻（1970-01-01 UTC 起的分钟数）, 新的 UTC 偏移（分钟）]。
+var REGION_TZ = {
+  '香港': { init: 456.7, tr: [[-34278180,480],[-15015180,540],[-14859660,510],[-14737470,540],[-12686820,480],[-12465120,540],[-12142350,480],[-11950830,540],[-11618190,480],[-11396430,540],[-11134350,480],[-10912590,540],[-10610190,480],[-10388430,540],[-10086030,480],[-9864270,540],[-9561870,480],[-9330030,540],[-9027630,480],[-8805870,540],[-8503530,480],[-8301870,540],[-7979370,480],[-7777710,540],[-7445130,480],[-7253550,540],[-6920970,480],[-6719310,540],[-6396810,480],[-6195150,540],[-5872650,480],[-5670990,540],[-5348490,480],[-5146830,540],[-4814250,480],[-4622670,540],[-4290090,480],[-4098510,540],[-3765930,480],[-3564270,540],[-3241770,480],[-3040110,540],[-2717610,480],[-2475630,540],[-2213610,480],[-1951470,540],[-1689450,480],[-1427310,540],[-1155210,480],[-893070,540],[-631050,480],[-368910,540],[-106890,480],[155250,540],[417270,480],[679410,540],[941430,480],[1203570,540],[1475670,480],[1737810,540],[1999830,480],[2100690,540],[2523990,480],[2786130,540],[3048150,480],[3310290,540],[3572310,480],[4923090,540],[5154870,480]] },
+  '澳门': { init: 454.17, tr: [[-34278214,480],[-14741820,540],[-14554680,600],[-14265300,540],[-14029080,600],[-13808820,540],[-12756060,480],[-12450780,540],[-12230460,480],[-11941020,540],[-11617020,480],[-11395260,540],[-11133180,480],[-10912860,540],[-10610460,480],[-10388700,540],[-10086300,480],[-9864540,540],[-9560700,480],[-9330300,540],[-9027900,480],[-8806140,540],[-8503740,480],[-8302140,540],[-7979580,480],[-7777980,540],[-7445340,480],[-7253820,540],[-6920970,480],[-6719310,540],[-6396810,480],[-6195150,540],[-5872650,480],[-5670990,540],[-5348490,480],[-5146830,540],[-4814250,480],[-4622670,540],[-4290090,480],[-4098510,540],[-3765930,480],[-3564270,540],[-3241770,480],[-3040110,540],[-2717610,480],[-2475630,540],[-2213670,480],[-1951470,540],[-1689510,480],[-1427310,540],[-1155210,480],[-893070,540],[-631050,480],[-368910,540],[-106890,480],[155250,540],[417270,480],[679410,540],[941430,480],[1203570,540],[1475670,480],[1737810,540],[1999830,480],[2100690,540],[2523990,480],[2786130,540],[3048150,480],[3310290,540],[3572310,480],[4923090,540],[5154870,480]] },
+  '台湾': { init: 486, tr: [[-38920806,480],[-16963680,540],[-12770400,480],[-12430560,540],[-12230460,480],[-11948160,540],[-11660220,480],[-11398080,540],[-11177820,480],[-10872480,540],[-10652220,480],[-10346880,540],[-10126620,480],[-9821280,540],[-9601020,480],[-9382080,540],[-9029340,480],[-8811840,540],[-8503740,480],[-8286240,540],[-7978140,480],[-7760640,540],[-7497180,480],[-7233600,540],[-6970140,480],[-6708000,540],[-6444540,480],[-6182400,540],[-5918940,480],[-5656800,540],[-5393340,480],[-5041920,540],[-4866300,480],[-4516320,540],[-4340700,480],[2232960,540],[2496420,480],[2758560,540],[3022020,480],[4993440,540],[5125860,480]] }
+};
+
+// 港澳台钟表时间 → 东八区标准时间（UTC+8）。返回结构与 chinaDST 相同，另带 shiftMin/offsetMin/ambiguous/gap。
+// 秋季拨回造成的重复钟点取较早的一次（仍在夏令时内），春季拨快跳过的钟点按拨快前的时制理解。
+function regionClockToStd(region, Y, M, D, hh, mm) {
+  var z = REGION_TZ[region];
+  var result = { isDST: false, stdHH: hh, stdMM: mm, stdY: Y, stdM: M, stdD: D, region: region, shiftMin: 0, offsetMin: 480 };
+  if (!z) return result;
+  var EPOCH_JDN = 2440588; // 1970-01-01
+  var L = (gregorianToJDN(Y, M, D) - EPOCH_JDN) * 1440 + hh * 60 + mm; // 当地钟表时间（按无时区分钟计）
+  var n = z.tr.length, off = null, hits = 0;
+  function offAt(k) { return k === 0 ? z.init : z.tr[k - 1][1]; }
+  function startAt(k) { return k === 0 ? -Infinity : z.tr[k - 1][0]; }
+  function endAt(k) { return k === n ? Infinity : z.tr[k][0]; }
+  for (var k = 0; k <= n; k++) {
+    var u = L - offAt(k);
+    if (u >= startAt(k) && u < endAt(k)) { if (off === null) off = offAt(k); hits++; }
+  }
+  if (off === null) {
+    // 春季拨快跳过的钟点：按拨快前的偏移
+    for (var k = 0; k < n; k++) {
+      if (L - offAt(k) >= endAt(k) && L - offAt(k + 1) < endAt(k)) { off = offAt(k); result.gap = true; break; }
+    }
+    if (off === null) off = 480;
+  }
+  if (hits > 1) result.ambiguous = true;
+  var shift = off - 480;
+  result.offsetMin = off;
+  result.shiftMin = Math.round(shift * 10) / 10;
+  if (Math.abs(shift) < 0.5) return result;
+  var S = Math.round(L - shift);
+  var day = Math.floor(S / 1440), mins = S - day * 1440;
+  var g = jdnToGregorian(day + EPOCH_JDN);
+  result.isDST = true;
+  result.stdY = g.y; result.stdM = g.m; result.stdD = g.d;
+  result.stdHH = Math.floor(mins / 60); result.stdMM = mins % 60;
+  return result;
+}
+
 // 真太阳时修正：均时差 + 经度差
 function trueSolarTimeAdj(jd, lon) {
   // Equation of Time (EoT) in minutes, simplified Meeus
@@ -611,11 +664,12 @@ function trueSolarTimeAdj(jd, lon) {
 }
 
 // lateZiMode: 'sameDay' (晚子时归本日：日柱用当日，时柱按次日子时起) | 'nextDay' (子初换日派：日柱、时柱均按次日)
-function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode) {
-  // ★ 第0步：夏令时修正（1986-1991中国DST，钟表时间→标准时间）
+// region: 出生地为'香港'/'澳门'/'台湾'时按当地历史法定时间还原；其它（含省略）按内地规则
+function calcPillars(Y, M, D, hour, lon, rawHH, rawMM, lateZiMode, region) {
+  // ★ 第0步：法定钟表时间 → 东八区标准时间（内地 1986-1991 夏令时；港澳台按当地历史时制）
   var dst = { isDST: false };
   if (rawHH !== undefined && rawMM !== undefined) {
-    dst = chinaDST(Y, M, D, rawHH, rawMM);
+    dst = (region && REGION_TZ[region]) ? regionClockToStd(region, Y, M, D, rawHH, rawMM) : chinaDST(Y, M, D, rawHH, rawMM);
     if (dst.isDST) {
       Y = dst.stdY; M = dst.stdM; D = dst.stdD;
       rawHH = dst.stdHH; rawMM = dst.stdMM;
@@ -1685,7 +1739,7 @@ function calcDayMasterStrength(Vstar, w0, branches, t0, H, kongWang, monthTransf
   //   - 其它三支平分剩余
   var monthBranch = branches[1];
   var kw = kongWang || [];
-  var monthKw = kw.indexOf(monthBranch) >= 0;
+  var monthKw = kongWangActivePos(branches, kw)[1]; // 月支空亡且未被会合填实
   // 月支参与合化的检测：简化判断（依赖上游 branchTransform 状态，如不可得则按非合化处理）
   monthTransformed = !!monthTransformed; // 月支参与合化（由 applyDzEffects 的 branchTransform[1] 传入）
   var MONTH_WT = (monthKw || monthTransformed) ? 0.55 : 0.85;
@@ -1922,10 +1976,9 @@ function generateLifeEvents(pillars, dzEffects, strength, gender, hiddenPillars)
   }
 
   // ── 5. 空亡宫位提示 ──
-  var kwSet = {};
-  if (pillars.kongWang) for (var k = 0; k < pillars.kongWang.length; k++) kwSet[pillars.kongWang[k]] = true;
+  var kwActiveP = kongWangActivePos(pillars.branches, pillars.kongWang);
   for (var p = 0; p < 4; p++) {
-    if (kwSet[pillars.branches[p]] && branchMul[p] < 0.15) {
+    if (kwActiveP[p] && branchMul[p] < 0.15) {
       var pm = PALACE_MAP[p];
       events.push({
         level: 'warn', palace: pm.palace,
@@ -3030,10 +3083,27 @@ function selectUsefulGod(w0, r, Vstar, ws, H, hasRoot, stems, branches) {
   return result;
 }
 
+// 空亡在各柱是否仍然生效：空亡地支参与三会/三合/六合/半三合即"会合填实"，空亡消除
+// （与 applyDzEffects 的填实规则一致；寒暖、旺衰、宫位提示都用这个结果）
+function kongWangActivePos(branches, kongWang) {
+  var kw = kongWang || [], active = [false, false, false, false], rels = null;
+  for (var i = 0; i < 4; i++) {
+    if (kw.indexOf(branches[i]) < 0) continue;
+    rels = rels || detectDzRelations(branches);
+    var filled = rels.some(function (r) {
+      if (r.type !== '三会' && r.type !== '三合' && r.type !== '六合' && r.type !== '半三合') return false;
+      return r.i === i || r.j === i || (r.idxs && r.idxs.indexOf(i) >= 0);
+    });
+    active[i] = !filled;
+  }
+  return active;
+}
+
 // 寒暖计分
 function calcTemperature(pillars) {
   var H = 0;
   var kw = pillars.kongWang || [];
+  var kwActive = kongWangActivePos(pillars.branches, kw);
   var notes = [];
   // 天干贡献（空亡不影响天干）
   for (var i = 0; i < 4; i++) H += ETA_T[pillars.stems[i]];
@@ -3041,8 +3111,9 @@ function calcTemperature(pillars) {
   var posLabel = ['年','月','日','时'];
   for (var i = 0; i < 4; i++) {
     var d = pillars.branches[i];
-    var isKw = kw.indexOf(d) >= 0;
+    var isKw = kwActive[i];
     var contrib = ETA_D[d];
+    if (!isKw && kw.indexOf(d) >= 0 && Math.abs(contrib) >= 1) notes.push(posLabel[i] + '支' + DZ[d] + '空亡，但会合填实 → 寒暖按原值 ' + (contrib>=0?'+':'') + contrib);
     if (isKw) {
       var reduced = contrib * KONG_WANG_EPS;
       H += reduced;
@@ -3054,11 +3125,12 @@ function calcTemperature(pillars) {
   // 月支加权（提纲寒暖最关键）——若月支空亡，月令提纲虚浮，加权同样折损
   var mb = pillars.branches[1];
   var mEta = ETA_M[mb];
-  if (kw.indexOf(mb) >= 0) {
+  if (kwActive[1]) {
     var mReduced = mEta * KONG_WANG_EPS;
     H += mReduced;
     notes.push('月支' + DZ[mb] + '空亡（提纲）→ ETA_M ' + (mEta>=0?'+':'') + mEta + ' × 0.1 = ' + (mReduced>=0?'+':'') + mReduced.toFixed(1));
   } else {
+    if (kw.indexOf(mb) >= 0) notes.push('月支' + DZ[mb] + '空亡，但会合填实（提纲）→ ETA_M 按原值 ' + (mEta>=0?'+':'') + mEta);
     H += mEta;
   }
   var level = Math.abs(H) <= 6 ? '中和' : (Math.abs(H) <= 15 ? '中度偏' + (H > 0 ? '暖' : '寒') : '极' + (H > 0 ? '暖' : '寒'));
@@ -4063,8 +4135,8 @@ function calcMonthFortune(year, monthIdx, pillars, daYun, strength, usefulGod, g
 
 // 完整计算一个人的命盘数据包
 
-function calcFullChart(Y, M, D, h, lon, hh, mm, gender, lateZiMode) {
-  var pillars = calcPillars(Y, M, D, h, lon, hh, mm, lateZiMode);
+function calcFullChart(Y, M, D, h, lon, hh, mm, gender, lateZiMode, region) {
+  var pillars = calcPillars(Y, M, D, h, lon, hh, mm, lateZiMode, region);
   var V = calcWxVector(pillars);
   var mc = calcMonthlyCorrection(V.slice(), pillars.month.d);
   var rels = detectDzRelations(pillars.branches);
@@ -4328,8 +4400,13 @@ function lunarYearDays(y){
  * @param {boolean} isLeap 是否闰月
  * @returns {{year,month,day}|null}
  */
+// 农历数据覆盖范围：LUNAR_INFO 从 1900 年起逐年一项
+function lunarYearInRange(y){ return y === Math.floor(y) && y >= 1900 && y <= 1900 + LUNAR_INFO.length - 1; }
+
 function lunarToSolar(lunarY, lunarM, lunarD, isLeap){
-  if(lunarY < 1901 || lunarY > 2099) return null;
+  if(!lunarYearInRange(lunarY)) return null;
+  if(lunarM !== Math.floor(lunarM) || lunarM < 1 || lunarM > 12) return null;
+  if(lunarD !== Math.floor(lunarD)) return null;
   var leap = lunarLeapMonth(lunarY);
   // 验证闰月请求
   if(isLeap && lunarM !== leap) return null;
@@ -4363,13 +4440,17 @@ function lunarToSolar(lunarY, lunarM, lunarD, isLeap){
  * @returns {{year,month,day,isLeap,monthName}}
  */
 function solarToLunar(sY, sM, sD){
+  if(!isValidSolarDate(sY, sM, sD)) return null;
   var baseJDN = gregorianToJDN(1900, 1, 31);
   var targetJDN = gregorianToJDN(sY, sM, sD);
   var offset = targetJDN - baseJDN;
   if(offset < 0) return null;
+  var span = 0; // 数据覆盖的总天数（到最后一个农历年的除夕）
+  for(var yy = 1900; yy < 1900 + LUNAR_INFO.length; yy++) span += lunarYearDays(yy);
+  if(offset >= span) return null;
 
   var y = 1900, temp = 0;
-  for(; y < 2101 && offset > 0; y++){
+  for(; y < 1900 + LUNAR_INFO.length && offset > 0; y++){
     temp = lunarYearDays(y);
     offset -= temp;
   }
@@ -4400,6 +4481,7 @@ function solarToLunar(sY, sM, sD){
  * @returns [{value, label, isLeap}]
  */
 function getLunarMonthList(lunarY){
+  if(!lunarYearInRange(lunarY)) return [];
   var NAMES = ['正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','腊月'];
   var list = [];
   var leap = lunarLeapMonth(lunarY);
