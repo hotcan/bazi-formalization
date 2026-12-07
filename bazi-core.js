@@ -538,7 +538,7 @@ function getSeasonWx(d_month) {
 // ══════════════════════════════════════
 
 // ══════════════════════════════════════
-// §2b 中国夏令时 (DST) 1986–1991
+// §2b 中国夏令时 (DST)：1919、1940–1949、1986–1991
 // ══════════════════════════════════════
 // 中国1986-1991年实行夏令时：1986年自5月4日起，1987-1991年自4月中旬的星期日起，02:00拨快1小时；9月中旬的星期日02:00拨回。
 // 输入：钟表时间(Y,M,D,hh,mm)，输出：{isDST, stdHH, stdMM, stdY, stdM, stdD}
@@ -548,14 +548,23 @@ var CHINA_DST = [
   // 均为02:00切换；1986年为首年，5月4日才开始实行
   [1986, 5, 4, 9, 14],
   [1987, 4, 12, 9, 13],
-  [1988, 4, 10, 9, 11],
+  [1988, 4, 10, 9, 11], // 按国务院通知为 4 月 10 日；IANA 时区库记为 4 月 17 日
   [1989, 4, 16, 9, 17],
   [1990, 4, 15, 9, 16],
   [1991, 4, 14, 9, 15]
 ];
 
+// 内地 1919 年与 1940–1949 年的夏令时/战时时制（取自 IANA 时区库 Asia/Shanghai，以上海记录为准；
+// 1942-01-31 至 1945-09-02 连续为 UTC+9）。格式同 REGION_TZ。当年各地执行情况不一，此处按全国统一处理。
+var MAINLAND_TZ_HIST = { init: 480, tr: [[-26677920,540],[-26431740,480],[-15561120,540],[-15368220,480],[-15147840,540],[-14813820,480],[-14684160,540],[-12797820,480],[-12430560,540],[-12230460,480],[-11948160,540],[-11660220,480],[-11398080,540],[-11177820,480],[-10872480,540],[-10833660,480]] };
+
 function chinaDST(Y, M, D, hh, mm) {
   var result = { isDST: false, stdHH: hh, stdMM: mm, stdY: Y, stdM: M, stdD: D };
+  if (Y === 1919 || (Y >= 1940 && Y <= 1949)) {
+    var h = zoneClockToStd(MAINLAND_TZ_HIST, Y, M, D, hh, mm);
+    h.historic = true;
+    return h;
+  }
   if (Y < 1986 || Y > 1991) return result;
 
   var entry = null;
@@ -610,8 +619,14 @@ var REGION_TZ = {
 // 港澳台钟表时间 → 东八区标准时间（UTC+8）。返回结构与 chinaDST 相同，另带 shiftMin/offsetMin/ambiguous/gap。
 // 秋季拨回造成的重复钟点取较早的一次（仍在夏令时内），春季拨快跳过的钟点按拨快前的时制理解。
 function regionClockToStd(region, Y, M, D, hh, mm) {
-  var z = REGION_TZ[region];
-  var result = { isDST: false, stdHH: hh, stdMM: mm, stdY: Y, stdM: M, stdD: D, region: region, shiftMin: 0, offsetMin: 480 };
+  var result = zoneClockToStd(REGION_TZ[region], Y, M, D, hh, mm);
+  result.region = region;
+  return result;
+}
+
+// 通用：按时区表（init + 切换列表）把钟表时间还原为东八区标准时间
+function zoneClockToStd(z, Y, M, D, hh, mm) {
+  var result = { isDST: false, stdHH: hh, stdMM: mm, stdY: Y, stdM: M, stdD: D, shiftMin: 0, offsetMin: 480 };
   if (!z) return result;
   var EPOCH_JDN = 2440588; // 1970-01-01
   var L = (gregorianToJDN(Y, M, D) - EPOCH_JDN) * 1440 + hh * 60 + mm; // 当地钟表时间（按无时区分钟计）
@@ -3613,6 +3628,9 @@ function calcSourceFlow(pillars, Vstar, usefulGod) {
   var threshold = totalV * 0.05;
   var exists = [];
   for (var w = 0; w < 5; w++) exists.push(Vstar[w] >= threshold);
+  // 日主透在日干上，不会"不存在"；力量不足 5% 时按"气微力弱"(paper) 计入质量扣分
+  var dmFaint = !exists[w0];
+  exists[w0] = true;
 
   // ── 气 vs 力：每个五行的"质量"评估 ──
   // 气通 = exists（占比 >= 5%）；力足 = 天干透出 且 原局占比 >= 12%
@@ -3623,6 +3641,7 @@ function calcSourceFlow(pillars, Vstar, usefulGod) {
   for (var w = 0; w < 5; w++) {
     var pct = totalV > 0 ? Vstar[w] / totalV : 0;
     if (!exists[w]) { nodeQuality.push('none'); continue; }
+    if (w === w0 && dmFaint) { nodeQuality.push('paper'); continue; }
     var touGan = !!stemWxSet[w];
     if (touGan && pct >= 0.12) nodeQuality.push('full');
     else if (touGan || pct >= 0.15) nodeQuality.push('medium');
@@ -3740,7 +3759,11 @@ function calcSourceFlow(pillars, Vstar, usefulGod) {
   flowScore = Math.min(100, flowScore);
 
   var qualityNote = '';
-  if (paperNodes.length > 0) qualityNote = '气通但力不足：'+paperNodes.join('、')+'仅在地支藏干且占比偏低，缺少天干支撑，链路实际带宽受限';
+  var otherPaper = paperNodes.filter(function (n) { return !(dmFaint && n === WX[w0]); });
+  var notes = [];
+  if (dmFaint) notes.push('日主' + WX[w0] + '虽透日干，但全局力量不足 5%，气微力弱');
+  if (otherPaper.length > 0) notes.push(otherPaper.join('、') + '仅在地支藏干且占比偏低，缺少天干支撑');
+  if (notes.length > 0) qualityNote = '气通但力不足：' + notes.join('；') + '，链路实际带宽受限';
   else if (mediumNodes.length > 0) qualityNote = '链路基本可用，但'+mediumNodes.join('、')+'支撑力中等，大运流年未助时易打折';
   else qualityNote = '链路各节点均有天干透出且占比充足，气与力同步';
 
@@ -4530,7 +4553,7 @@ function findDateFromBazi(yGZ, mGZ, dGZ, hGZ){
   // 从年柱推算所有可能的公历年份（60年一轮）
   var yearIdx = gzIdx(ys[0], ys[1]);
   var candidateYears = [];
-  for(var y = 1920; y <= 2060; y++){
+  for(var y = 1900; y <= 2100; y++){
     if(((y - 4) % 60 + 60) % 60 === yearIdx) candidateYears.push(y);
   }
 

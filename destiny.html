@@ -237,7 +237,7 @@ tr:hover{background:#eef2ff}
   </section>
 
 <!-- 共享计算引擎 -->
-<script src="bazi-core.js?v=20261207c"></script>
+<script src="bazi-core.js?v=20261207e"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -1273,7 +1273,7 @@ function runCalculation(){
   var trueHH = adj.trueHH, trueMM = adj.trueMM;
   var trueBranch = adj.trueBranch;
 
-  html += '<p class="note" style="margin:0 0 10px;font-size:.88em">时间口径：输入的出生时间按出生地当时的<strong>法定钟表时间</strong>理解（内地即北京时间，1986–1991 夏令时期间为夏令时钟表时间；港澳台按当地当时的法定时间，含夏令时与战时时制）。系统依次做夏令时还原 → 经度差 → 均时差，得到真太阳时后再定时支与日柱。</p>';
+  html += '<p class="note" style="margin:0 0 10px;font-size:.88em">时间口径：输入的出生时间按出生地当时的<strong>法定钟表时间</strong>理解（内地即北京时间，1919、1940–1949、1986–1991 年夏令时期间为夏令时钟表时间；港澳台按当地当时的法定时间，含夏令时与战时时制）。系统依次做夏令时还原 → 经度差 → 均时差，得到真太阳时后再定时支与日柱。</p>';
 
   if(adj.dst && adj.dst.region && (adj.dst.isDST || adj.dst.gap || adj.dst.ambiguous)){
     var sh = adj.dst.shiftMin, offM = adj.dst.offsetMin;
@@ -1287,6 +1287,16 @@ function runCalculation(){
     if(adj.dst.ambiguous) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨回时钟当晚出现两次，按第一次（仍在夏令时内）计算。</p>';
     if(adj.dst.gap) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨快时钟当晚被跳过，按拨快前的时制计算。</p>';
     if(sh !== 0) html += '<p>钟表时间 <strong>'+(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+'</strong> → 标准时间 <strong>'+(adj.dst.stdHH<10?'0':'')+adj.dst.stdHH+':'+(adj.dst.stdMM<10?'0':'')+adj.dst.stdMM+'</strong>（'+(sh>0?'−':'+')+shTxt+' 分钟）</p>';
+    html += '</div>';
+  } else if(adj.dst && adj.dst.historic && (adj.dst.isDST || adj.dst.gap || adj.dst.ambiguous)){
+    html += '<div class="detail-box" style="margin-bottom:14px;border-left:4px solid var(--red);background:#fff5f5">';
+    html += '<h4 style="color:var(--red)">⚠ 夏令时 / 战时时制修正（'+Y+'）</h4>';
+    if(adj.dst.isDST) html += '<p>该出生时刻内地处于 1919 年或 1940 年代的夏令时 / 战时时制期间（UTC+9:00），钟表时间比东八区标准时间快 1 小时。</p>';
+    else html += '<p>该出生时刻内地使用标准时间 UTC+8:00。</p>';
+    if(adj.dst.ambiguous) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨回时钟当晚出现两次，按第一次（仍在夏令时内）计算。</p>';
+    if(adj.dst.gap) html += '<p style="font-size:.88em;color:var(--sub)">该钟点在拨快时钟当晚被跳过，按拨快前的时制计算。</p>';
+    html += '<p style="font-size:.85em;color:var(--sub)">时段依据 IANA 时区库（以上海记录为准）。当年各地执行情况不一，若确知出生地当时并未拨快时钟，此项修正仅供参考。</p>';
+    if(adj.dst.isDST) html += '<p>钟表时间 <strong>'+(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+'</strong> → 标准时间 <strong>'+(adj.dst.stdHH<10?'0':'')+adj.dst.stdHH+':'+(adj.dst.stdMM<10?'0':'')+adj.dst.stdMM+'</strong>（−1小时）</p>';
     html += '</div>';
   } else if(adj.dst && adj.dst.isDST){
     html += '<div class="detail-box" style="margin-bottom:14px;border-left:4px solid var(--red);background:#fff5f5">';

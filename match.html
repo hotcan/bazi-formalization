@@ -214,7 +214,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
 </section>
 
 <!-- Shared Core Engine -->
-<script src="bazi-core.js?v=20261207c"></script>
+<script src="bazi-core.js?v=20261207e"></script>
 
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -489,7 +489,7 @@ function calcSynastry(chartA, chartB){
   if(frictionIndex > 0 && personScore < 0){
     var frictionAmp = personScore * frictionIndex * 0.5; // 摩擦放大负面人格（personScore<0，结果更负）
     personScore += frictionAmp;
-    personNotes.push('夫妻宫自刑摩擦放大人格冲突 '+frictionAmp.toFixed(1));
+    if (frictionAmp <= -0.05) personNotes.push('夫妻宫自刑摩擦放大人格冲突 '+frictionAmp.toFixed(1));
   }
 
   personScore = Math.max(-20, Math.min(20, personScore));
