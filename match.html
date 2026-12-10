@@ -91,7 +91,7 @@ h3{font-size:1.05em;color:var(--sub);margin:18px 0 8px}
   canvas{max-width:100%!important;height:auto!important}
 }
 </style>
-<link rel="stylesheet" href="theme.css?v=20261210b">
+<link rel="stylesheet" href="theme.css?v=20261210c">
 </head>
 <body>
 
@@ -674,10 +674,53 @@ function calcSynastry(chartA, chartB){
 }
 
 // ══════════════════════════════════════
-// 渲染合婚结果
+// 渲染合婚结果（v2.5 展示层）
+// 只做排布与动画：所有分数、预警、建议均来自 calcSynastry，算法未改
 // ══════════════════════════════════════
 
 function escHtml(t){ return String(t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+var SV_M = '#2e5d8f', SV_F = '#b8476a';                     // 男 / 女 主色
+var SV_POS = ['年','月','日','时'];
+var SV_PALACE = ['家庭背景','父母宫','夫妻宫','子女宫'];
+// 十神象义：「对方的日主」落在「我的日主」的哪一位，即对方在我眼中的角色（传统十神取象，仅作参考）
+var SV_SEE = [
+  '平起平坐的伙伴，相处像朋友',
+  '亲近又暗暗较劲的同伴',
+  '让我放松、愿意照顾和分享的人',
+  '激发我表达欲，也容易让我挑剔的人',
+  '有新鲜感、想去追逐的人',
+  '踏实可靠、想好好经营和守护的人',
+  '有压迫感，让我紧张也逼我成长的人',
+  '让我想守规矩、有分寸感的人',
+  '管得多却未必说到点子上（枭神），易生隔阂',
+  '像长辈般给予支持与包容的人'
+];
+var SV_FAMILY = [['比劫',[0,1],'自我、同辈与竞争'],['食伤',[2,3],'表达、才华与享受'],['财星',[4,5],'资源、务实与掌控'],['官杀',[6,7],'规则、责任与压力'],['印星',[8,9],'庇护、学识与依赖']];
+
+function svJudge(v){ return v>1.1?{t:'大吉',k:'g2'}:v>0.45?{t:'吉',k:'g1'}:v>-0.45?{t:'平',k:'n'}:v>-1.1?{t:'凶',k:'b1'}:{t:'大凶',k:'b2'}; } // 与流年表同一阈值（§7.4）
+
+// 双盘干支关系：男四柱 × 女四柱
+function svRelations(pA, pB){
+  var rel = [];
+  for(var i=0;i<4;i++) for(var j=0;j<4;j++){
+    var a = pA.branches[i], b = pB.branches[j], sa = pA.stems[i], sb = pB.stems[j];
+    var main = (i===2 && j===2), w = (i===2||j===2) ? 2 : 1;
+    function add(k, lab){ rel.push({i:i, j:j, k:k, lab:lab, w:w, main:main}); }
+    if(HE_PAIRS[a]===b) add('he', DZ[a]+DZ[b]+'合');
+    if(CHONG_PAIRS[a]===b) add('chong', DZ[a]+DZ[b]+'冲');
+    if(isXing(a,b)) add('xing', a===b ? DZ[a]+DZ[b]+'自刑' : DZ[a]+DZ[b]+'刑');
+    if(TG_HE_PAIRS[sa]===sb) add('tghe', TG[sa]+TG[sb]+'合');
+    if(isStemChong(sa,sb)) add('tgchong', TG[sa]+TG[sb]+'冲');
+  }
+  return rel;
+}
+function svRelText(r){
+  var kind = {he:'地支六合',chong:'地支六冲',xing:'地支相刑',tghe:'天干五合',tgchong:'天干相冲'}[r.k];
+  var tone = {he:'相合、彼此牵引',chong:'相冲、节奏相撞',xing:'相刑、暗中摩擦',tghe:'相合、互相吸引',tgchong:'相冲、观念碰撞'}[r.k];
+  var where = r.i===r.j ? '双方'+SV_PALACE[r.i] : '男方'+SV_PALACE[r.i]+'与女方'+SV_PALACE[r.j];
+  return '男'+SV_POS[r.i]+'柱 × 女'+SV_POS[r.j]+'柱 · '+kind+'：'+where+tone;
+}
 
 function renderSynastryResult(chartA, chartB, result){
   var pA = chartA.pillars, pB = chartB.pillars;
@@ -685,92 +728,114 @@ function renderSynastryResult(chartA, chartB, result){
   var rawNameA = (document.getElementById('syn-name-m').value || '男方').slice(0,50);
   var rawNameB = (document.getElementById('syn-name-f').value || '女方').slice(0,50);
   var nameA = escHtml(rawNameA), nameB = escHtml(rawNameB);
-  var baziA = TG[pA.stems[0]]+DZ[pA.branches[0]]+' '+TG[pA.stems[1]]+DZ[pA.branches[1]]+' '+TG[pA.stems[2]]+DZ[pA.branches[2]]+' '+TG[pA.stems[3]]+DZ[pA.branches[3]];
-  var baziB = TG[pB.stems[0]]+DZ[pB.branches[0]]+' '+TG[pB.stems[1]]+DZ[pB.branches[1]]+' '+TG[pB.stems[2]]+DZ[pB.branches[2]]+' '+TG[pB.stems[3]]+DZ[pB.branches[3]];
+  var d = result.details;
+  var html = '';
 
-  var html = '<div class="card"><div class="step-section">';
-
-  // 总分仪表盘
-  html += '<div style="text-align:center;margin-bottom:24px">';
-  html += '<div style="font-size:4em;font-weight:800;color:'+result.grade.color+'">'+result.score+'</div>';
-  html += '<div style="font-size:1.5em;color:'+result.grade.color+';margin:4px 0">'+result.grade.emoji+' '+result.grade.name+'</div>';
-  html += '<div style="width:100%;max-width:400px;height:12px;background:#e5e7eb;border-radius:6px;margin:12px auto;overflow:hidden">';
-  html += '<div style="width:'+result.score+'%;height:100%;background:'+result.grade.color+';border-radius:6px;transition:width 0.5s"></div>';
-  html += '</div>';
-  html += '</div>';
-
-  // 双方八字对照
-  html += '<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;margin-bottom:20px;align-items:center">';
-  html += '<div style="text-align:center;padding:12px;background:rgba(41,128,185,0.05);border-radius:8px;border:1px solid rgba(41,128,185,0.15)">';
-  html += '<div style="font-size:.78em;color:#2980b9;font-weight:600">&#9794; '+nameA+'</div>';
-  html += '<div style="font-size:1.2em;font-weight:700;margin:4px 0">'+baziA+'</div>';
-  html += '<div style="font-size:.82em;color:var(--sub)">'+TG[pA.dayMaster]+WX[chartA.pillars.dayMasterWx]+(chartA.pillars.dayMasterWxOrig!==undefined&&chartA.pillars.dayMasterWxOrig!==chartA.pillars.dayMasterWx?'(合化，本为'+WX[chartA.pillars.dayMasterWxOrig]+')':'')+'日主 · r*='+chartA.strength.r.toFixed(3)+'('+chartA.strength.name+')</div>';
-  html += '<div style="font-size:.78em;color:var(--sub)">用神: '+WX[chartA.usefulGod.candidates[0].w]+'</div>';
-  html += '</div>';
-  html += '<div style="font-size:1.5em;font-weight:800;color:#e84393">VS</div>';
-  html += '<div style="text-align:center;padding:12px;background:rgba(232,67,147,0.05);border-radius:8px;border:1px solid rgba(232,67,147,0.15)">';
-  html += '<div style="font-size:.78em;color:#e84393;font-weight:600">&#9792; '+nameB+'</div>';
-  html += '<div style="font-size:1.2em;font-weight:700;margin:4px 0">'+baziB+'</div>';
-  html += '<div style="font-size:.82em;color:var(--sub)">'+TG[pB.dayMaster]+WX[chartB.pillars.dayMasterWx]+(chartB.pillars.dayMasterWxOrig!==undefined&&chartB.pillars.dayMasterWxOrig!==chartB.pillars.dayMasterWx?'(合化，本为'+WX[chartB.pillars.dayMasterWxOrig]+')':'')+'日主 · r*='+chartB.strength.r.toFixed(3)+'('+chartB.strength.name+')</div>';
-  html += '<div style="font-size:.78em;color:var(--sub)">用神: '+WX[chartB.usefulGod.candidates[0].w]+'</div>';
-  html += '</div>';
-  html += '</div>';
-
-  // 五维评分明细
-  var dimIcons = ['⚡','🏛','🎭','👨‍👩‍👧','📈'];
-  html += '<h3>五维评分明细</h3>';
-  html += '<div style="display:flex;flex-direction:column;gap:10px">';
-  for(var i=0;i<result.details.length;i++){
-    var d = result.details[i];
-    html += '<div style="padding:14px 16px;background:'+d.color+'0a;border-left:4px solid '+d.color+';border-radius:8px">';
-    html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
-    html += '<span style="font-weight:700;color:'+d.color+';font-size:1.02em">'+dimIcons[i]+' '+d.dim+'（权重'+d.weight+'）</span>';
-    html += '<span style="font-size:1.2em;font-weight:800;color:'+d.color+';font-variant-numeric:tabular-nums">'+fmtSigned1(parseFloat(d.score))+'</span>';
-    html += '</div>';
-    html += '<div style="font-size:.85em;color:var(--text);line-height:1.8">'+d.desc+'</div>';
-    html += '</div>';
-  }
-  html += '</div>';
-
-  // ── 六亲拓扑预警 ──
-  if(result.warnings && result.warnings.length > 0){
-    html += '<h3 style="color:#ef4444;margin-top:24px">⚠ 预警</h3>';
-    html += '<div style="display:flex;flex-direction:column;gap:8px">';
-    for(var w=0;w<result.warnings.length;w++){
-      var warn = result.warnings[w];
-      var wColor = warn.level==='alert' ? '#ef4444' : '#f59e0b';
-      var wBg = warn.level==='alert' ? 'rgba(239,68,68,0.06)' : 'rgba(245,158,11,0.06)';
-      var wIcon = warn.level==='alert' ? '🔴' : '🟡';
-      html += '<div style="padding:12px 14px;background:'+wBg+';border:1px solid '+wColor+'30;border-radius:8px;font-size:.9em;line-height:1.7">';
-      html += '<span style="margin-right:6px">'+wIcon+'</span>'+warn.text;
-      html += '</div>';
+  // ── ① 合盘：双方命盘 + 总分仪表 ──
+  function plate(ch, nm, sex){
+    var p = ch.pillars, col = sex ? SV_M : SV_F;
+    var dmOrig = p.dayMasterWxOrig!==undefined && p.dayMasterWxOrig!==p.dayMasterWx ? '（合化，本为'+WX[p.dayMasterWxOrig]+'）' : '';
+    var h = '<div class="sv-plate '+(sex?'m':'f')+'"><div class="sv-who" style="color:'+col+'"><span class="sv-sex" style="background:'+col+'">'+(sex?'乾':'坤')+'</span>'+nm+'</div>';
+    h += '<div class="sv-mini">';
+    for(var i=0;i<4;i++){
+      h += '<div class="sv-mc'+(i===2?' dm':'')+'" style="--i:'+i+'"><small>'+SV_POS[i]+'</small><b style="color:'+WX_COLOR[tgWx(p.stems[i])]+'">'+TG[p.stems[i]]+'</b><b style="color:'+WX_COLOR[dzWx(p.branches[i])]+'">'+DZ[p.branches[i]]+'</b></div>';
     }
-    html += '</div>';
+    h += '</div><div class="sv-meta">'+TG[p.dayMaster]+WX[p.dayMasterWx]+'日主'+dmOrig+' · '+ch.strength.name+'<br>用神 <b style="color:'+WX_COLOR[ch.usefulGod.candidates[0].w]+'">'+WX[ch.usefulGod.candidates[0].w]+'</b>';
+    if(ch.usefulGod.enemy!==null && ch.usefulGod.enemy>=0) h += ' · 忌 <b style="color:'+WX_COLOR[ch.usefulGod.enemy]+'">'+WX[ch.usefulGod.enemy]+'</b>';
+    return h + '</div></div>';
   }
+  var g = result.grade, sc = result.score;
+  html += '<div class="card sv-hero sv-sec" data-sv="hero">';
+  html += plate(chartA, nameA, 1);
+  html += '<div class="sv-dial"><svg viewBox="-16 0 232 170" aria-hidden="true">';
+  // 240° 弧形仪表，刻度为等级分界 40 / 60 / 75 / 90
+  function arcPt(v, r){ var a = (150 + v*2.4) * Math.PI/180; return [100 + r*Math.cos(a), 100 + r*Math.sin(a)]; }
+  var a0 = arcPt(0,78), a1 = arcPt(100,78);
+  var arcD = 'M'+a0[0].toFixed(1)+','+a0[1].toFixed(1)+' A78,78 0 1,1 '+a1[0].toFixed(1)+','+a1[1].toFixed(1);
+  html += '<path d="'+arcD+'" class="sv-arc-bg"/>';
+  html += '<path d="'+arcD+'" class="sv-arc" pathLength="100" style="stroke:'+g.color+';--v:'+sc+'"/>';
+  [[40,'磨合'],[60,'中等'],[75,'良缘'],[90,'天作']].forEach(function(t){
+    var p1 = arcPt(t[0],70), p2 = arcPt(t[0],86), pl = arcPt(t[0],98);
+    html += '<line x1="'+p1[0].toFixed(1)+'" y1="'+p1[1].toFixed(1)+'" x2="'+p2[0].toFixed(1)+'" y2="'+p2[1].toFixed(1)+'" class="sv-tick"/>';
+    html += '<text x="'+pl[0].toFixed(1)+'" y="'+pl[1].toFixed(1)+'" class="sv-tlab">'+t[1]+'</text>';
+  });
+  html += '<text x="100" y="104" class="sv-score" style="fill:'+g.color+'" data-to="'+sc+'">'+sc+'</text>';
+  html += '<text x="100" y="128" class="sv-grade" style="fill:'+g.color+'">'+g.name+'</text>';
+  html += '</svg>';
+  if(result.potentialGain > 0) html += '<div class="sv-gain">按建议磨合，约可 +'+result.potentialGain+' 分</div>';
+  html += '</div>';
+  html += plate(chartB, nameB, 0);
+  html += '</div>';
 
-  // ── 纳什均衡建议 ──
-  if(result.nashAdvice && result.nashAdvice.length > 0){
-    html += '<h3 style="color:#8e44ad;margin-top:24px">🎯 纳什均衡建议</h3>';
-    if(result.potentialGain > 0){
-      html += '<div style="padding:10px 14px;background:rgba(142,68,173,0.06);border-radius:8px;margin-bottom:10px;font-size:.88em;color:#8e44ad">';
-      html += '若双方配合执行以下策略，合婚指数估计可提升约 <b>+'+result.potentialGain+'</b> 分（粗略估算）';
-      html += '</div>';
-    }
-    html += '<div style="display:flex;flex-direction:column;gap:8px">';
-    for(var a=0;a<result.nashAdvice.length;a++){
-      html += '<div style="padding:12px 14px;background:rgba(142,68,173,0.04);border-left:3px solid #8e44ad;border-radius:0 8px 8px 0;font-size:.9em;line-height:1.7">';
-      html += '<span style="color:#8e44ad;font-weight:700;margin-right:8px">'+(a+1)+'.</span>'+result.nashAdvice[a];
-      html += '</div>';
-    }
-    html += '</div>';
+  // ── ② 双盘干支连线 ──
+  var rels = svRelations(pA, pB);
+  window._svRel = { pA:pA, pB:pB, rels:rels, nameA:rawNameA, nameB:rawNameB };
+  var cnt = {he:0,chong:0,xing:0,tghe:0,tgchong:0}; rels.forEach(function(r){ cnt[r.k]++; });
+  html += '<div class="card sv-sec" data-sv="links">';
+  html += svHead('双盘干支连线','男方四柱 × 女方四柱，逐对检查合、冲、刑；日柱（夫妻宫）相关的连线加粗。点连线上的标签看含义');
+  html += '<div class="sv-links-wrap"><svg id="sv-links" role="img" aria-label="双方四柱之间的合冲刑关系"></svg></div>';
+  html += '<div class="sv-legend"><span class="he">合 '+(cnt.he+cnt.tghe)+'</span><span class="chong">冲 '+(cnt.chong+cnt.tgchong)+'</span><span class="xing">刑 '+cnt.xing+'</span><span class="solid">实线 地支</span><span class="dash">虚线 天干</span></div>';
+  html += '<div class="sv-relnote" id="sv-relnote">'+(rels.length ? '点连线上的标签查看含义' : '双方四柱之间没有明显的合、冲、刑，关系平稳但缺少强牵引')+'</div>';
+  html += '</div>';
+
+  // ── ③ 五维雷达 + 明细 ──
+  var dims = [
+    {n:'能量互补', v:result.energyScore, R:40, w:'25%'},
+    {n:'宫位纠缠', v:result.palaceScore, R:30, w:'25%'},
+    {n:'十神人格', v:result.personScore, R:20, w:'15%'},
+    {n:'六亲拓扑', v:result.topoScore,   R:20, w:'15%'},
+    {n:'大运共振', v:result.timeScore,   R:20, w:'20%'}
+  ];
+  html += '<div class="card sv-sec" data-sv="radar">';
+  html += svHead('五维画像','中圈虚线 = 中性（0 分），向外为加分、向内为扣分；括号内为权重');
+  html += '<div class="sv-radar-row"><div class="sv-radar">'+svRadar(dims)+'</div><div class="sv-dims">';
+  for(var i=0;i<d.length;i++){
+    var dv = parseFloat(d[i].score), R = dims[i].R, pct = Math.max(-1, Math.min(1, dv/R))*50;
+    var tone = dv > 3 ? 'pos' : dv < -3 ? 'neg' : 'mid';
+    html += '<details class="sv-dim '+tone+'" style="--i:'+i+'"'+(i===0?' open':'')+'><summary>';
+    html += '<span class="sv-dn">'+d[i].dim+'<small>'+d[i].weight+'</small></span>';
+    html += '<span class="sv-db"><i style="--w:'+Math.abs(pct).toFixed(1)+'%;'+(pct>=0?'left:50%':'right:50%')+'"></i></span>';
+    html += '<span class="sv-dv">'+fmtSigned1(dv)+'</span></summary>';
+    html += '<div class="sv-dd">'+d[i].desc+'</div></details>';
   }
+  html += '</div></div></div>';
 
+  // ── ④ 能量互补：每个五行贡献了多少 ──
+  html += '<div class="card sv-sec" data-sv="energy">';
+  html += svHead('五行能量互补','对方命局里各五行的占比 × 我对该五行的喜忌权重 = 对方带给我的增益（与「能量互补」同一算法）');
+  html += '<div class="sv-energy">'+svEnergyPanel(chartA, chartB, nameB+' → '+nameA, SV_F, SV_M)+svEnergyPanel(chartB, chartA, nameA+' → '+nameB, SV_M, SV_F)+'</div>';
+  html += '</div>';
+
+  // ── ⑤ 十神互视 ──
+  var aSeesB = shiShen(pA.dayMaster, pB.dayMaster), bSeesA = shiShen(pB.dayMaster, pA.dayMaster);
+  html += '<div class="card sv-sec" data-sv="see">';
+  html += svHead('十神互视','以各自日主为「我」，对方日主落在哪一神，就是对方在我眼中的角色（传统十神取象，仅供参考）');
+  html += '<div class="sv-see">';
+  html += '<div class="sv-eye m"><div class="sv-eye-who">在 <b style="color:'+SV_M+'">'+nameA+'</b> 眼中，'+nameB+' 是</div><div class="sv-eye-god" style="color:'+SV_F+'">'+SHI_SHEN[aSeesB]+'</div><div class="sv-eye-mean">'+SV_SEE[aSeesB]+'</div><div class="sv-eye-gz">'+TG[pA.dayMaster]+' 看 '+TG[pB.dayMaster]+'</div></div>';
+  html += '<div class="sv-eye-mid">⇄</div>';
+  html += '<div class="sv-eye f"><div class="sv-eye-who">在 <b style="color:'+SV_F+'">'+nameB+'</b> 眼中，'+nameA+' 是</div><div class="sv-eye-god" style="color:'+SV_M+'">'+SHI_SHEN[bSeesA]+'</div><div class="sv-eye-mean">'+SV_SEE[bSeesA]+'</div><div class="sv-eye-gz">'+TG[pB.dayMaster]+' 看 '+TG[pA.dayMaster]+'</div></div>';
+  html += '</div>';
+  html += '<h4 class="sv-sub">十神结构对照 <small>（天干计 1，藏干按权重 ×0.6；与「十神人格」同一口径）</small></h4>';
+  html += '<div class="sv-fly"><div class="sv-fly-h"><span style="color:'+SV_M+'">'+nameA+'</span><span></span><span style="color:'+SV_F+'">'+nameB+'</span></div>';
+  var fmax = 0.1; SV_FAMILY.forEach(function(f){ fmax = Math.max(fmax, result.profA[f[1][0]]+result.profA[f[1][1]], result.profB[f[1][0]]+result.profB[f[1][1]]); });
+  SV_FAMILY.forEach(function(f, k){
+    var va = result.profA[f[1][0]]+result.profA[f[1][1]], vb = result.profB[f[1][0]]+result.profB[f[1][1]];
+    html += '<div class="sv-fly-r" style="--i:'+k+'"><span class="sv-fly-l"><em>'+va.toFixed(1)+'</em><i style="--w:'+(va/fmax*100).toFixed(1)+'%;background:'+SV_M+'"></i></span>';
+    html += '<span class="sv-fly-c">'+f[0]+'<small>'+f[2]+'</small></span>';
+    html += '<span class="sv-fly-rr"><i style="--w:'+(vb/fmax*100).toFixed(1)+'%;background:'+SV_F+'"></i><em>'+vb.toFixed(1)+'</em></span></div>';
+  });
   html += '</div></div>';
 
-  // 大运共振曲线（独立 chart-wrap 容器）
-  var timeDetail = result.details[4];
+  // ── ⑥ 未来十二年双人节奏 ──
+  html += '<div class="card sv-sec" data-sv="rhythm">';
+  html += svHead('未来十二年 · 双人节奏','每格为该年的综合运势 F（与流年表同一算法与阈值）；同列一吉一凶且差距大 = 争吵高危年，双方都在吉以上 = 同步顺遂年');
+  html += svRhythm(chartA, chartB, nameA, nameB);
+  html += '</div>';
+
+  // ── ⑦ 大运共振曲线（独立 chart-wrap 容器，沿用原绘图）──
+  var timeDetail = d[4];
   if(timeDetail && timeDetail.fA && timeDetail.fA.length > 0){
-    html += '<div class="chart-wrap" id="syn-chart-wrap" style="position:relative">';
+    html += '<div class="chart-wrap sv-sec" data-sv="curve" id="syn-chart-wrap" style="position:relative">';
     html += '<div class="syn-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><canvas id="synastry-chart" style="width:100%;max-width:860px"></canvas></div>';
     html += '<div class="syn-tooltip" id="syn-tooltip"></div>';
     html += '<div class="chart-legend">';
@@ -797,8 +862,233 @@ function renderSynastryResult(chartA, chartB, result){
     };
   }
 
+  // ── ⑧ 预警 + 纳什均衡建议 ──
+  if((result.warnings && result.warnings.length) || (result.nashAdvice && result.nashAdvice.length)){
+    html += '<div class="card sv-sec" data-sv="advice">';
+    if(result.warnings && result.warnings.length){
+      html += svHead('预警','由宫位冲刑与大运交脱推出，红色为高危、黄色为留意');
+      html += '<div class="sv-warns">';
+      result.warnings.forEach(function(w, k){
+        var m = /^\[([^\]]+)\]\s*/.exec(w.text), tag = m ? m[1] : '提示', body = m ? w.text.slice(m[0].length) : w.text;
+        html += '<div class="sv-warn '+(w.level==='alert'?'alert':'warn')+'" style="--i:'+k+'"><span class="sv-wtag">'+tag+'</span><span>'+body+'</span></div>';
+      });
+      html += '</div>';
+    }
+    if(result.nashAdvice && result.nashAdvice.length){
+      html += svHead('纳什均衡建议', result.potentialGain > 0 ? '若双方配合执行，合婚指数估计可提升约 +'+result.potentialGain+' 分（粗略估算）' : '双方各让一步、都不吃亏的相处策略');
+      html += '<ol class="sv-nash">';
+      result.nashAdvice.forEach(function(a, k){ html += '<li style="--i:'+k+'">'+a+'</li>'; });
+      html += '</ol>';
+    }
+    html += '</div>';
+  }
   return html;
 }
+
+function svHead(t, sub){ return '<div class="sv-head"><h3><span class="sv-dot"></span>'+t+'</h3>'+(sub?'<p>'+sub+'</p>':'')+'</div>'; }
+
+function svRadar(dims){
+  var cx = 150, cy = 140, R = 100, n = dims.length, h = '<svg viewBox="0 0 300 290" class="sv-radar-svg" aria-label="五维评分雷达图">';
+  function pt(k, r){ var a = -Math.PI/2 + k*2*Math.PI/n; return [cx + r*Math.cos(a), cy + r*Math.sin(a)]; }
+  [1, 0.75, 0.5, 0.25].forEach(function(f){
+    h += '<polygon class="sv-rg'+(f===0.5?' zero':'')+'" points="'+dims.map(function(_,k){ var p = pt(k, R*f); return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' ')+'"/>';
+  });
+  dims.forEach(function(dm, k){ var p = pt(k, R); h += '<line class="sv-rax" x1="'+cx+'" y1="'+cy+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'"/>'; });
+  var pts = dims.map(function(dm, k){ var f = 0.5 + 0.5*Math.max(-1, Math.min(1, dm.v/dm.R)); return pt(k, R*f); });
+  h += '<g class="sv-rpoly"><polygon points="'+pts.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' ')+'"/>';
+  pts.forEach(function(p, k){ h += '<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="4" class="'+(dims[k].v>3?'pos':dims[k].v<-3?'neg':'mid')+'"/>'; });
+  h += '</g>';
+  dims.forEach(function(dm, k){
+    var p = pt(k, R + 26);
+    h += '<text x="'+p[0].toFixed(1)+'" y="'+(p[1]-5).toFixed(1)+'" class="sv-rl">'+dm.n+'</text>';
+    h += '<text x="'+p[0].toFixed(1)+'" y="'+(p[1]+10).toFixed(1)+'" class="sv-rv '+(dm.v>3?'pos':dm.v<-3?'neg':'mid')+'">'+fmtSigned1(dm.v)+'</text>';
+  });
+  return h + '</svg>';
+}
+
+// 对方（giver）的五行占比 × 我（taker）的评价向量；合计即「能量互补」里我所得（×40 前截断 ±20）
+function svEnergyPanel(taker, giver, title, gcol, tcol){
+  var w = taker.usefulGod.weights, V = giver.Vfinal, tot = 0;
+  for(var k=0;k<5;k++) tot += V[k];
+  var c = [], sum = 0, mx = 0.5;
+  for(var k=0;k<5;k++){ var share = tot>0 ? V[k]/tot : 0; c.push({w:k, share:share, need:w[k], v:w[k]*share*40}); sum += w[k]*share*40; mx = Math.max(mx, Math.abs(w[k]*share*40)); }
+  var god = taker.usefulGod.candidates[0].w, enemy = taker.usefulGod.enemy;
+  var h = '<div class="sv-ep"><div class="sv-ep-t">'+title+'</div>';
+  c.forEach(function(x, k){
+    var tag = x.w===god ? '<em class="g">用</em>' : x.w===enemy ? '<em class="b">忌</em>' : (x.need>0.02 ? '<em class="g2">喜</em>' : x.need<-0.02 ? '<em class="b2">仇</em>' : '<em>闲</em>');
+    var pct = Math.abs(x.v)/mx*50;
+    h += '<div class="sv-er" style="--i:'+k+'"><span class="sv-ew" style="color:'+WX_COLOR[x.w]+'">'+WX[x.w]+tag+'</span>';
+    h += '<span class="sv-es" title="对方命局中'+WX[x.w]+'的占比"><i style="--w:'+(x.share*100).toFixed(1)+'%;background:'+WX_COLOR[x.w]+'"></i><b>'+Math.round(x.share*100)+'%</b></span>';
+    h += '<span class="sv-eb"><i class="'+(x.v>=0?'p':'n')+'" style="--w:'+pct.toFixed(1)+'%"></i></span>';
+    h += '<span class="sv-ev '+(x.v>=0.05?'p':x.v<=-0.05?'n':'')+'">'+fmtSigned1(x.v)+'</span></div>';
+  });
+  var got = Math.max(-20, Math.min(20, sum));
+  h += '<div class="sv-esum">合计 <b class="'+(got>=0?'p':'n')+'">'+fmtSigned1(got)+'</b>'+(Math.abs(sum)>20?'（截断于 ±20）':'')+'　<small>占比条 = 对方的五行构成；右侧 = 对我的增益</small></div>';
+  return h + '</div>';
+}
+
+function svRhythm(chartA, chartB, nameA, nameB){
+  var y0 = new Date().getFullYear(), N = 12, rows = [[],[]], both = [], clash = [];
+  function dyAt(ch, yr){ var r = null; ch.daYun.periods.forEach(function(p){ if(yr>=p.yr0 && yr<=p.yr1) r = p; }); return r; }
+  for(var k=0;k<N;k++){
+    var yr = y0 + k;
+    var fa = calcYearFortune(yr, chartA.pillars, chartA.daYun, chartA.strength, chartA.usefulGod, chartA.gammaVec);
+    var fb = calcYearFortune(yr, chartB.pillars, chartB.daYun, chartB.strength, chartB.usefulGod, chartB.gammaVec);
+    rows[0].push(fa ? fa.F : null); rows[1].push(fb ? fb.F : null);
+    if(fa && fb){
+      if(fa.F*fb.F<0 && Math.abs(fa.F-fb.F)>0.8 && (Math.abs(fa.F)>0.3||Math.abs(fb.F)>0.3)) clash.push(yr);   // 与「大运共振」争吵年同一判据
+      if(fa.F>0.45 && fb.F>0.45) both.push(yr);
+    }
+  }
+  var h = '<div class="sv-rh-scroll"><div class="sv-rh" style="--n:'+N+'">';
+  h += '<div class="sv-rh-lab"></div>';
+  for(var k=0;k<N;k++){
+    var yr = y0+k, n = ((yr-4)%60+60)%60, flag = clash.indexOf(yr)>=0 ? ' clash' : both.indexOf(yr)>=0 ? ' both' : '';
+    h += '<div class="sv-rh-yr'+flag+(k===0?' now':'')+'" style="--i:'+k+'"><b>'+(k===0?'今年':yr)+'</b><small>'+TG[n%10]+DZ[n%12]+'</small></div>';
+  }
+  [[chartA, nameA, SV_M],[chartB, nameB, SV_F]].forEach(function(cfg, r){
+    h += '<div class="sv-rh-lab" style="color:'+cfg[2]+'">'+cfg[1]+'</div>';
+    for(var k=0;k<N;k++){
+      var v = rows[r][k], yr = y0+k, dy = dyAt(cfg[0], yr), prev = dyAt(cfg[0], yr-1);
+      var sw = dy && prev && dy.name !== prev.name;
+      if(v === null){ h += '<div class="sv-rh-c na" style="--i:'+k+'">—</div>'; continue; }
+      var j = svJudge(v);
+      h += '<div class="sv-rh-c '+j.k+'" style="--i:'+k+'" title="'+yr+' · '+(dy?'大运 '+dy.name+' · ':'')+'F = '+fmtSigned1(v)+'"><b>'+j.t+'</b><small>'+fmtSigned1(v)+'</small>'+(sw?'<em title="'+yr+' 换大运 '+prev.name+'→'+dy.name+'">★</em>':'')+'</div>';
+    }
+  });
+  h += '</div></div>';
+  h += '<div class="sv-rh-sum">';
+  h += '<span class="both">同步顺遂年 <b>'+both.length+'</b>'+(both.length?'：'+both.join('、'):'')+'</span>';
+  h += '<span class="clash">争吵高危年 <b>'+clash.length+'</b>'+(clash.length?'：'+clash.join('、'):'')+'</span>';
+  h += '<span class="star">★ 当年换大运</span></div>';
+  return h;
+}
+
+// ── 双盘连线图（按容器实际宽度绘制，手机上字号不缩小）──
+function svDrawLinks(){
+  var svg = document.getElementById('sv-links'), D = window._svRel; if(!svg || !D) return;
+  var W = Math.max(320, Math.min(820, svg.parentNode.clientWidth || 640)), narrow = W < 520;
+  var L = narrow ? 34 : 64, colW = (W - L - 10)/4, cs = Math.min(narrow ? 34 : 44, colW*0.62);
+  var yA = 26, gapT = yA + cs*2 + 6, gap = narrow ? 170 : 190, yB = gapT + gap, H = yB + cs*2 + 26;
+  svg.setAttribute('viewBox', '0 0 '+W+' '+H); svg.style.height = 'auto';
+  function cx(i){ return L + colW*(i+0.5); }
+  var NS = 'http://www.w3.org/2000/svg', s = '';
+  // 柱位标签与侧边「乾 / 坤」
+  for(var i=0;i<4;i++){
+    s += '<text x="'+cx(i)+'" y="'+(yA-9)+'" class="sv-lk-pos">'+SV_POS[i]+'柱'+(i===2?'·日主':'')+'</text>';
+    s += '<text x="'+cx(i)+'" y="'+(yB+cs*2+17)+'" class="sv-lk-pos">'+SV_POS[i]+'柱'+(i===2?'·日主':'')+'</text>';
+  }
+  s += '<g class="sv-lk-side"><rect x="4" y="'+yA+'" width="'+(L-14)+'" height="'+(cs*2)+'" rx="8" fill="'+SV_M+'"/><text x="'+(4+(L-14)/2)+'" y="'+(yA+cs+5)+'">'+(narrow?'乾':'乾造')+'</text>';
+  s += '<rect x="4" y="'+yB+'" width="'+(L-14)+'" height="'+(cs*2)+'" rx="8" fill="'+SV_F+'"/><text x="'+(4+(L-14)/2)+'" y="'+(yB+cs+5)+'">'+(narrow?'坤':'坤造')+'</text></g>';
+  // 连线（先画线，后画柱，柱压在线上）
+  var col = {he:'#2d8a4e',tghe:'#a8834a',chong:'#b23a2e',tgchong:'#b23a2e',xing:'#d97706'};
+  var used = {}, placed = [], chips = '';
+  D.rels.forEach(function(r, k){
+    var x1 = cx(r.i), y1 = gapT, x2 = cx(r.j), y2 = yB - 6;
+    var key = r.i+'-'+r.j, nth = used[key] = (used[key]||0) + 1;
+    var bend = (nth-1) * 26 * (nth % 2 ? 1 : -1);                    // 同一对柱多条关系时左右错开
+    var mx = (x1+x2)/2 + bend, my = (y1+y2)/2;
+    var dash = r.k.indexOf('tg')===0 ? ' stroke-dasharray="5 4"' : '';
+    var sw = r.main ? 3.2 : (r.w > 1 ? 2.2 : 1.5);
+    var path = 'M'+x1+','+y1+' Q'+mx+','+my+' '+x2+','+y2;
+    s += '<path class="sv-lk-line" style="--i:'+k+'" d="'+path+'" stroke="'+col[r.k]+'" stroke-width="'+sw+'"'+dash+' pathLength="100"/>';
+    // 标签沿自己的连线前后挪动，选与已放标签重叠最少的位置
+    var tw = r.lab.length*12 + 12, t0 = r.i===r.j ? 0.5 : (r.i < r.j ? 0.38 : 0.62), best = null;
+    [0, -0.1, 0.1, -0.2, 0.2, -0.28, 0.28].forEach(function(dt){
+      var t = Math.max(0.16, Math.min(0.84, t0 + dt));
+      var px = (1-t)*(1-t)*x1 + 2*(1-t)*t*mx + t*t*x2, py = (1-t)*(1-t)*y1 + 2*(1-t)*t*my + t*t*y2, ov = 0;
+      placed.forEach(function(b){
+        var ox = Math.max(0, Math.min(px+tw/2, b.x+b.w/2) - Math.max(px-tw/2, b.x-b.w/2));
+        var oy = Math.max(0, Math.min(py+13, b.y+13) - Math.max(py-13, b.y-13));
+        ov += ox*oy;
+      });
+      if(!best || ov < best.ov - 1) best = {x:px, y:py, ov:ov};
+    });
+    var qx = best.x, qy = best.y; placed.push({x:qx, y:qy, w:tw});
+    chips += '<g class="sv-lk-chip '+r.k+(r.main?' main':'')+'" style="--i:'+k+'" data-k="'+k+'" tabindex="0" role="button" aria-label="'+r.lab+'"><rect x="'+(qx-tw/2).toFixed(1)+'" y="'+(qy-11).toFixed(1)+'" width="'+tw+'" height="22" rx="11"/><text x="'+qx.toFixed(1)+'" y="'+(qy+4).toFixed(1)+'">'+r.lab+'</text></g>';
+  });
+  // 两行四柱
+  function pillar(p, i, y, cls){
+    var x = cx(i) - cs/2, h = '';
+    h += '<g class="sv-lk-p '+cls+(i===2?' dm':'')+'" style="--i:'+i+'">';
+    h += '<rect x="'+x+'" y="'+y+'" width="'+cs+'" height="'+(cs*2)+'" rx="8"/>';
+    h += '<text x="'+cx(i)+'" y="'+(y+cs*0.68)+'" style="fill:'+WX_COLOR[tgWx(p.stems[i])]+';font-size:'+(cs*0.56).toFixed(0)+'px">'+TG[p.stems[i]]+'</text>';
+    h += '<text x="'+cx(i)+'" y="'+(y+cs*1.68)+'" style="fill:'+WX_COLOR[dzWx(p.branches[i])]+';font-size:'+(cs*0.56).toFixed(0)+'px">'+DZ[p.branches[i]]+'</text>';
+    return h + '</g>';
+  }
+  for(var i=0;i<4;i++){ s += pillar(D.pA, i, yA, 'a'); s += pillar(D.pB, i, yB, 'b'); }
+  svg.innerHTML = s + chips;   // 标签最后画，不被连线和柱子盖住
+  // 交互：点 / 悬停标签显示含义
+  var note = document.getElementById('sv-relnote');
+  Array.prototype.forEach.call(svg.querySelectorAll('.sv-lk-chip'), function(chip){
+    function show(){
+      Array.prototype.forEach.call(svg.querySelectorAll('.sv-lk-chip.on'), function(c){ c.classList.remove('on'); });
+      chip.classList.add('on');
+      var r = D.rels[+chip.getAttribute('data-k')];
+      note.innerHTML = '<b class="'+r.k+'">'+r.lab+'</b>　'+svRelText(r);
+    }
+    chip.addEventListener('click', show); chip.addEventListener('mouseenter', show);
+    chip.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); show(); } });
+  });
+}
+
+// ── 入场动画：各节进入视口时依次播放；减少动态效果 / 打印时直接显示终态 ──
+var _svReduce = false;
+function initSynView(){
+  try { _svReduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){}
+  svDrawLinks();
+  var secs = document.querySelectorAll('#syn-results .sv-sec');
+  function play(el){
+    if(el.classList.contains('in')) return;
+    el.classList.add('in');
+    var k = el.getAttribute('data-sv');
+    if(k === 'hero') svCountUp(el.querySelector('.sv-score'));
+    if(k === 'curve') svSweepSynChart();
+  }
+  if(_svReduce || !('IntersectionObserver' in window)){
+    document.getElementById('syn-results').classList.add('sv-static');
+    Array.prototype.forEach.call(secs, function(el){ el.classList.add('in'); });
+    return;
+  }
+  document.getElementById('syn-results').classList.add('sv-anim');
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ io.unobserve(e.target); play(e.target); } });
+  }, { rootMargin: '0px 0px -12% 0px', threshold: 0.05 });
+  Array.prototype.forEach.call(secs, function(el){ io.observe(el); });
+}
+function svCountUp(el){
+  if(!el) return; var to = +el.getAttribute('data-to'), t0 = performance.now(), D = 1400;
+  (function f(now){ var p = Math.min(1, (now-t0)/D), e = 1-Math.pow(1-p, 3); el.textContent = Math.round(to*e); if(p<1) requestAnimationFrame(f); })(t0);
+}
+// 共振曲线：在原图之上从左到右「揭开」，笔锋为朱砂色
+function svSweepSynChart(){
+  var c = document.getElementById('synastry-chart'); if(!c || !_synCS.W) return;
+  var t0 = performance.now(), D = 1800;
+  _synCS.sweeping = true;
+  (function f(now){
+    if(!_synCS.sweeping) return;
+    var p = Math.min(1, (now-t0)/D), e = p<.5 ? 4*p*p*p : 1-Math.pow(-2*p+2,3)/2;
+    drawSynastryChart(null);
+    if(p < 1){
+      var M = _synCS.M, W = _synCS.W, H = _synCS.H, g = c.getContext('2d'), x = M.l + (W-M.l-M.r)*e;
+      g.clearRect(x, M.t-16, W-M.r-x+2, H-M.t-M.b+18);
+      var gr = g.createLinearGradient(x-24,0,x,0); gr.addColorStop(0,'rgba(178,58,46,0)'); gr.addColorStop(1,'rgba(178,58,46,.2)');
+      g.fillStyle = gr; g.fillRect(x-24, M.t, 24, H-M.t-M.b);
+      g.fillStyle = 'rgba(178,58,46,.85)'; g.fillRect(x-1, M.t, 2, H-M.t-M.b);
+      requestAnimationFrame(f);
+    } else _synCS.sweeping = false;
+  })(t0);
+}
+window.addEventListener('beforeprint', function(){
+  var r = document.getElementById('syn-results'); if(!r) return;
+  r.classList.add('sv-static');
+  Array.prototype.forEach.call(r.querySelectorAll('.sv-sec'), function(el){ el.classList.add('in'); });
+  Array.prototype.forEach.call(r.querySelectorAll('details.sv-dim'), function(el){ el.open = true; });
+  var s = r.querySelector('.sv-score'); if(s) s.textContent = s.getAttribute('data-to');
+  if(_synCS.sweeping){ _synCS.sweeping = false; drawSynastryChart(null); }
+});
+var _svRT = 0;
+window.addEventListener('resize', function(){ clearTimeout(_svRT); _svRT = setTimeout(svDrawLinks, 150); });
 
 // ══════════════════════════════════════
 // 绘制共振曲线
@@ -1187,6 +1477,9 @@ function runSynastry(){
   setTimeout(function(){
     drawSynastryChart(null);
     initSynChartInteraction();
+    var sc = document.getElementById('synastry-chart');
+    if(sc) sc.addEventListener('mousemove', function(){ _synCS.sweeping = false; }, true);   // 悬停时立即结束揭幕动画
+    initSynView();
   }, 100);
   setTimeout(function(){
     document.getElementById('syn-results').scrollIntoView({behavior:'smooth'});
@@ -1194,7 +1487,7 @@ function runSynastry(){
 }
 </script>
 <footer style="text-align:center;padding:24px 16px;margin-top:40px;font-size:.78em;color:#999;border-top:1px solid #eee">
-  <div>八字命理计算系统 v2.4.0 · 更新于 2026-12-10</div>
+  <div>八字命理计算系统 v2.5.0 · 更新于 2026-12-10</div>
   <div style="margin-top:4px">基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模</div>
 </footer>
 </body>

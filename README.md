@@ -4,7 +4,7 @@
 
 把传统八字命理用现代代数语言（循环群、向量空间、线性映射、参数扰动）形式化描述，并实现为一套可在浏览器中运行、可被测试套件回归验证的算法。配套学术风格的形式化分析文档共八章。
 
-**作者**：[hotcan](https://github.com/hotcan) · MIT License · v2.4.0 (2026-12)
+**作者**：[hotcan](https://github.com/hotcan) · MIT License · v2.5.0 (2026-12)
 
 ---
 
