@@ -127,7 +127,7 @@ tr:hover{background:#eef2ff}
   h1{font-size:18pt}
 }
 </style>
-<link rel="stylesheet" href="theme.css?v=20261210">
+<link rel="stylesheet" href="theme.css?v=20261210b">
 <script>
 /* 动效：首次打开此命盘时先显示起盘仪式（motion.js）；4 秒兜底，脚本失败也不会遮住报告 */
 (function(){try{var d=document.documentElement;if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('mo:'+location.search))return;d.classList.add('mo-boot');setTimeout(function(){d.classList.remove('mo-boot')},4000);}catch(e){}})();
@@ -2504,6 +2504,7 @@ function runCalculation(){
   html += '<div class="step-header"><div class="step-num">6</div><div class="step-title">大运流年动态推演系统</div><div class="step-desc">大运 · 流年 · 综合系数</div></div>';
   html += '<h3>6a. 大运排列 '+tipHtml('大运','《渊海子平》','大运是根据你出生月份推算出的人生运程时间表，每10年换一步。顺排还是逆排取决于性别和出生年的阴阳。大运决定了你人生不同阶段的"大气候"——走好运时顺风顺水，走坏运时逆水行舟。')+'</h3>';
   html += renderDaYunTimeline(daYun, pillars);
+  html += renderMonthTrendShell();   // 未来流月走势（动态），init 见 initMonthTrend
 
   // ── 6a+. 大运信号总览 ──
   if(daYunSignals && daYunSignals.signals.length > 0){
@@ -2562,6 +2563,7 @@ function runCalculation(){
   DIM_META[3].name = gender ? '婚姻感情（正财）' : '婚姻感情（正官）';
 
   initChart(fortuneData, pillars, daYun, Y);
+  initMonthTrend();
 
   setTimeout(function(){ drawWxForceField(); drawWxForceFieldDY(); }, 50);
 }
@@ -2869,6 +2871,340 @@ function drawArrow(ctx, x1, y1, x2, y2, lw, color, R, Vmax, srcV){
   ctx.lineTo(ex - al*Math.cos(angle+aa), ey - al*Math.sin(angle+aa));
   ctx.closePath(); ctx.fill();
   ctx.restore();
+}
+
+// ══════════════════════════════════════
+// §6⁺ 未来流月走势（动态）
+// 数据全部来自 calcMonthFortune（与 6b/6c 逐年表「展开逐月」同一口径），本节只负责排布与播放
+// ══════════════════════════════════════
+var FMT = { months: [], n: 24, p: 0, drawn: 0, sel: -1, playing: false, raf: 0, lut: null, started: false };
+var FMT_GOOD = 0.3, FMT_BAD = -0.3;   // 与逐月展开条形图同一阈值
+var FMT_W = 860, FMT_H = 300, FMT_M = {l: 46, r: 18, t: 58, b: 44};   // 绘图时按容器宽度重设
+
+function fmtBJDate(jd){ var g = jdnToGregorian(Math.floor(jd + 8/24 + 0.5)); return g; } // 北京时间
+function fmtTone(F){ return F > FMT_GOOD ? {k:'good', t:'偏顺', c:'#2d8a4e'} : F < FMT_BAD ? {k:'bad', t:'偏阻', c:'#b23a2e'} : {k:'mid', t:'平稳', c:'#7a6f63'}; }
+
+function buildFutureMonths(n){
+  var ctx = window._flowMonthCtx; if(!ctx) return [];
+  var jdNow = Date.now()/86400000 + 2440587.5;
+  var gy = new Date().getUTCFullYear();
+  var fy = jdNow >= getLiChunJDN(gy) ? gy : gy - 1;
+  var mi = getMonthBranch(jdNow).monthIdx;
+  var out = [], guard = 0;
+  function startJD(y, i){ return findSolarLonCrossing(gregorianToJDN(y,2,4) + 30.44*i - 8, (315 + 30*i) % 360); }
+  while(out.length < n && guard++ < n + 240){
+    var mf = calcMonthFortune(fy, mi, ctx.pillars, ctx.daYun, ctx.strength, ctx.usefulGod, ctx.gammaVec);
+    if(mf){
+      var dy = null; ctx.daYun.periods.forEach(function(p){ if(fy >= p.yr0 && fy <= p.yr1) dy = p; });
+      var nf = ((fy - 4) % 60 + 60) % 60;
+      out.push({ fy: fy, mi: mi, jd0: startJD(fy, mi), mf: mf, F: mf.F, dy: dy,
+                 flowGZ: TG[nf % 10] + DZ[nf % 12], isNow: out.length === 0 && guard === 1 });
+    } else if(out.length) break;           // 超出大运表范围即止
+    mi++; if(mi > 11){ mi = 0; fy++; }
+  }
+  for(var i = 0; i < out.length; i++){
+    var nx = out[i+1] ? out[i+1].jd0 : startJD(out[i].mi === 11 ? out[i].fy + 1 : out[i].fy, (out[i].mi + 1) % 12);
+    out[i].jd1 = nx;
+  }
+  return out;
+}
+
+function renderMonthTrendShell(){
+  var h = '<div class="fmt" id="fmt">';
+  h += '<div class="fmt-head"><h3 style="margin:0">未来流月走势 '+tipHtml('未来流月走势','','从本月起逐月推演：大运（1.0）+ 流年（1.2）+ 流月（0.5）的五行增量乘以用神权重，再计入极性反转与流月冲日支/月支。与下方逐年表「展开逐月」同一算法。月份以节气为界（立春起寅月）；大运按交运年份切换，与逐年表同一口径，精确交运日见上方交运时间表。')+'</h3>';
+  h += '<div class="fmt-ctrl"><button type="button" class="fmt-play" id="fmt-play" aria-label="播放">▶ 播放</button>';
+  h += '<span class="fmt-seg" role="group" aria-label="时长">';
+  [12,24,36].forEach(function(k){ h += '<button type="button" data-n="'+k+'"'+(k===24?' class="on"':'')+'>'+k+'个月</button>'; });
+  h += '</span></div></div>';
+  h += '<div class="fmt-read" id="fmt-read" aria-live="polite"></div>';
+  h += '<div class="fmt-svgwrap"><svg id="fmt-svg" viewBox="0 0 860 300" tabindex="0" role="img" aria-label="未来逐月运势折线，可用左右方向键逐月查看"></svg></div>';
+  h += '<div class="fmt-sum" id="fmt-sum"></div>';
+  h += '<p class="fmt-hint">悬停或拖动查看任意一月 · ←/→ 逐月 · 阈值 ±'+FMT_GOOD+' 与逐月展开一致</p>';
+  h += '</div>';
+  return h;
+}
+
+function fmtX(i){ var n = FMT.months.length, cw = (FMT_W - FMT_M.l - FMT_M.r) / n; return FMT_M.l + cw*(i + 0.5); }
+function fmtSvg(tag, attrs, txt){
+  var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for(var k in attrs) e.setAttribute(k, attrs[k]);
+  if(txt !== undefined) e.textContent = txt;
+  return e;
+}
+
+function drawMonthTrend(){
+  var svg = document.getElementById('fmt-svg'); if(!svg) return;
+  while(svg.firstChild) svg.removeChild(svg.firstChild);
+  // 按容器实际像素宽度绘图（手机上不再把 860 宽的图整体缩小，字号保持可读）
+  var wrapW = svg.parentNode.clientWidth || 860;
+  FMT_W = Math.round(Math.max(320, Math.min(980, wrapW)));
+  FMT_H = FMT_W < 560 ? 250 : 300;
+  FMT_M = FMT_W < 560 ? {l: 34, r: 10, t: 58, b: 40} : {l: 46, r: 18, t: 58, b: 44};
+  svg.setAttribute('viewBox', '0 0 '+FMT_W+' '+FMT_H);
+  var M = FMT.months, n = M.length, L = FMT_M;
+  if(!n){ svg.appendChild(fmtSvg('text',{x:FMT_W/2,y:FMT_H/2,'text-anchor':'middle',class:'fmt-empty'},'当前不在大运表覆盖范围内')); return; }
+  var R = 0.6; M.forEach(function(m){ R = Math.max(R, Math.abs(m.F)); }); R *= 1.12;
+  var y = function(F){ return L.t + (1 - (F + R)/(2*R)) * (FMT_H - L.t - L.b); };
+  var y0 = y(0), cw = (FMT_W - L.l - L.r)/n;
+  FMT.y = y;
+
+  var defs = fmtSvg('defs',{});
+  var zf = ((y0 - L.t)/(FMT_H - L.t - L.b) * 100).toFixed(2) + '%';
+  var ga = fmtSvg('linearGradient',{id:'fmt-ga',gradientUnits:'userSpaceOnUse',x1:0,y1:L.t,x2:0,y2:FMT_H-L.b});
+  [['0%','rgba(45,138,78,.30)'],[zf,'rgba(45,138,78,.05)'],[zf,'rgba(178,58,46,.05)'],['100%','rgba(178,58,46,.30)']].forEach(function(s){ ga.appendChild(fmtSvg('stop',{offset:s[0],'stop-color':s[1]})); });
+  var gl = fmtSvg('linearGradient',{id:'fmt-gl',gradientUnits:'userSpaceOnUse',x1:0,y1:L.t,x2:0,y2:FMT_H-L.b});
+  [['0%','#2d8a4e'],[zf,'#3f7d4f'],[zf,'#b23a2e'],['100%','#962c22']].forEach(function(s){ gl.appendChild(fmtSvg('stop',{offset:s[0],'stop-color':s[1]})); });
+  var cp = fmtSvg('clipPath',{id:'fmt-clip'}); var cr = fmtSvg('rect',{x:0,y:0,width:0,height:FMT_H}); cp.appendChild(cr);
+  defs.appendChild(ga); defs.appendChild(gl); defs.appendChild(cp); svg.appendChild(defs);
+  FMT.clipRect = cr;
+
+  // 流年色带 + 年标签；大运交接线
+  var g0 = fmtSvg('g',{class:'fmt-bands'});
+  var i0 = 0;
+  for(var i = 1; i <= n; i++){
+    if(i === n || M[i].fy !== M[i0].fy){
+      var x0 = L.l + cw*i0, w = cw*(i - i0);
+      g0.appendChild(fmtSvg('rect',{x:x0,y:L.t-26,width:w,height:FMT_H-L.t-L.b+26,class:(M[i0].fy % 2 ? 'odd' : 'even')}));
+      var yl = w > 86 ? M[i0].fy+' '+M[i0].flowGZ+'年' : (w > 30 ? M[i0].flowGZ : '');   // 窄色带只写干支，避免与下一年重叠
+      if(yl) g0.appendChild(fmtSvg('text',{x:x0+5,y:L.t-10,class:'fmt-yr'},yl));
+      i0 = i;
+    }
+  }
+  for(var j = 1; j < n; j++){
+    if(M[j].dy && M[j-1].dy && M[j].dy.name !== M[j-1].dy.name){
+      var xd = L.l + cw*j;
+      g0.appendChild(fmtSvg('line',{x1:xd,x2:xd,y1:L.t-40,y2:FMT_H-L.b,class:'fmt-dyline'}));
+      var nearR = xd > FMT_W - 110;
+      g0.appendChild(fmtSvg('text',{x:nearR ? xd-4 : xd+4,y:L.t-30,class:'fmt-dytxt','text-anchor':nearR?'end':'start'},'交运 '+M[j-1].dy.name+'→'+M[j].dy.name));
+    }
+  }
+  svg.appendChild(g0);
+
+  // 阈值带、零线、纵轴刻度
+  var g1 = fmtSvg('g',{class:'fmt-axis'});
+  g1.appendChild(fmtSvg('rect',{x:L.l,y:y(R),width:FMT_W-L.l-L.r,height:y(FMT_GOOD)-y(R),class:'fmt-zone-good'}));
+  g1.appendChild(fmtSvg('rect',{x:L.l,y:y(FMT_BAD),width:FMT_W-L.l-L.r,height:y(-R)-y(FMT_BAD),class:'fmt-zone-bad'}));
+  g1.appendChild(fmtSvg('line',{x1:L.l,x2:FMT_W-L.r,y1:y0,y2:y0,class:'fmt-zero'}));
+  g1.appendChild(fmtSvg('text',{x:L.l-6,y:y(FMT_GOOD)-4,class:'fmt-ylab good'},'偏顺'));
+  g1.appendChild(fmtSvg('text',{x:L.l-6,y:y0+4,class:'fmt-ylab'},'0'));
+  g1.appendChild(fmtSvg('text',{x:L.l-6,y:y(FMT_BAD)+12,class:'fmt-ylab bad'},'偏阻'));
+  var step = Math.max(1, Math.ceil(24 / cw));   // 每个标签至少约 24px
+  M.forEach(function(m, i){
+    if(i % step && i !== 0) return;
+    g1.appendChild(fmtSvg('text',{x:fmtX(i),y:FMT_H-L.b+16,class:'fmt-xlab'+(i===0?' now':'')}, i === 0 ? '本月' : DZ[m.mf.d]));
+    var g = fmtBJDate(m.jd0);
+    if(cw*step >= 18 && (i === 0 || m.mi === 0 || (step === 1 && i % 3 === 0))) g1.appendChild(fmtSvg('text',{x:fmtX(i),y:FMT_H-L.b+30,class:'fmt-xdate'}, g.m+'/'+g.d));
+  });
+  svg.appendChild(g1);
+
+  // 平滑曲线（Catmull-Rom → 三次贝塞尔）
+  var P = M.map(function(m, i){ return [fmtX(i), y(m.F)]; });
+  var d = 'M'+P[0][0]+','+P[0][1];
+  for(var k = 0; k < P.length - 1; k++){
+    var a = P[k-1] || P[k], b = P[k], c = P[k+1], e = P[k+2] || c;
+    d += ' C'+(b[0]+(c[0]-a[0])/6).toFixed(1)+','+(b[1]+(c[1]-a[1])/6).toFixed(1)+' '+(c[0]-(e[0]-b[0])/6).toFixed(1)+','+(c[1]-(e[1]-b[1])/6).toFixed(1)+' '+c[0].toFixed(1)+','+c[1].toFixed(1);
+  }
+  var gc = fmtSvg('g',{'clip-path':'url(#fmt-clip)'});
+  gc.appendChild(fmtSvg('path',{d:d+' L'+P[n-1][0]+','+y0+' L'+P[0][0]+','+y0+'Z',fill:'url(#fmt-ga)'}));
+  var line = fmtSvg('path',{d:d,class:'fmt-line',stroke:'url(#fmt-gl)'});
+  gc.appendChild(line);
+  svg.appendChild(gc);
+
+  // 月点、冲标记、最佳/最差
+  var best = 0, worst = 0;
+  M.forEach(function(m, i){ if(m.F > M[best].F) best = i; if(m.F < M[worst].F) worst = i; });
+  FMT.best = best; FMT.worst = worst;
+  var gp = fmtSvg('g',{class:'fmt-pts'});
+  FMT.pts = M.map(function(m, i){
+    var tone = fmtTone(m.F);
+    var gg = fmtSvg('g',{class:'fmt-pt '+tone.k+(m.mf.clashNote?' clash':''), transform:'translate('+P[i][0]+' '+P[i][1]+')'});
+    gg.appendChild(fmtSvg('circle',{r: cw < 20 ? 2.6 : (n > 24 ? 3 : 4)}));
+    if(m.mf.clashNote) gg.appendChild(fmtSvg('text',{y: m.F >= 0 ? -9 : 15,class:'fmt-clash'},'冲'));
+    gp.appendChild(gg);
+    return gg;
+  });
+  svg.appendChild(gp);
+  var gm = fmtSvg('g',{class:'fmt-marks'});
+  [[best,'▲ 最佳',-14,'good'],[worst,'▼ 最差',22,'bad']].forEach(function(b){
+    if(best === worst) return;
+    var ty = Math.max(L.t - 2, Math.min(FMT_H - L.b - 4, P[b[0]][1] + b[2]));   // 不压到年份带与月份标签
+    var tx = Math.max(L.l + 18, Math.min(FMT_W - L.r - 18, P[b[0]][0]));
+    gm.appendChild(fmtSvg('text',{x:tx,y:ty,class:'fmt-mk '+b[3]},b[1]));
+  });
+  svg.appendChild(gm);
+  FMT.marks = gm;
+
+  // 游标
+  var cur = fmtSvg('g',{class:'fmt-cur'});
+  cur.appendChild(fmtSvg('line',{x1:0,x2:0,y1:L.t-4,y2:FMT_H-L.b}));
+  cur.appendChild(fmtSvg('circle',{r:9,class:'halo'}));
+  cur.appendChild(fmtSvg('circle',{r:5,class:'dot'}));
+  svg.appendChild(cur);
+  FMT.cur = cur;
+
+  // 曲线 x→y 查找表，让游标沿平滑曲线走
+  var len = line.getTotalLength(), lut = [];
+  for(var s = 0; s <= 600; s++){ var pt = line.getPointAtLength(len*s/600); lut.push([pt.x, pt.y]); }
+  FMT.lut = lut;
+  renderMonthSummary();
+}
+
+function fmtYAt(x){
+  var a = FMT.lut; if(!a) return 0;
+  var lo = 0, hi = a.length - 1;
+  while(hi - lo > 1){ var m = (lo + hi) >> 1; if(a[m][0] < x) lo = m; else hi = m; }
+  var t = (x - a[lo][0]) / ((a[hi][0] - a[lo][0]) || 1);
+  return a[lo][1] + (a[hi][1] - a[lo][1]) * Math.max(0, Math.min(1, t));
+}
+
+// 两个状态：drawn = 曲线画到第几个月；cursor = 游标停在哪个月（播放时二者同步）
+function setMonthTrendDrawn(p){
+  var n = FMT.months.length; if(!n || !FMT.clipRect) return;
+  FMT.drawn = Math.max(0, Math.min(n - 1, p));
+  FMT.clipRect.setAttribute('width', fmtX(FMT.drawn) + 6);
+  for(var i = 0; i < n; i++) FMT.pts[i].classList.toggle('on', i <= FMT.drawn + 0.01);
+  FMT.marks.classList.toggle('on', FMT.drawn >= n - 1.01);
+}
+function setMonthTrendCursor(p){
+  var n = FMT.months.length; if(!n || !FMT.cur) return;
+  FMT.p = Math.max(0, Math.min(n - 1, p));
+  var x = fmtX(FMT.p), yy = fmtYAt(x).toFixed(1);
+  FMT.cur.setAttribute('transform', 'translate('+x.toFixed(1)+' 0)');
+  FMT.cur.querySelector('.halo').setAttribute('cy', yy);
+  FMT.cur.querySelector('.dot').setAttribute('cy', yy);
+  var idx = Math.round(FMT.p);
+  if(idx !== FMT.sel){ FMT.sel = idx; renderMonthReadout(idx); }
+}
+function setMonthTrendProgress(p){ setMonthTrendDrawn(p); setMonthTrendCursor(p); }
+
+function renderMonthReadout(i){
+  var m = FMT.months[i], el = document.getElementById('fmt-read'); if(!m || !el) return;
+  var tone = fmtTone(m.F), g0 = fmtBJDate(m.jd0), g1 = fmtBJDate(m.jd1 - 1/1440);
+  var ug = window._flowMonthCtx.usefulGod, god = ug.candidates.length ? ug.candidates[0].w : -1;
+  var dmax = 0; FMT.months.forEach(function(x){ x.mf.delta.forEach(function(v){ dmax = Math.max(dmax, Math.abs(v)); }); });
+  var h = '<div class="fmt-r1">';
+  h += '<div class="fmt-when"><b>'+(i===0?'本月 · ':'')+m.mf.monthName.slice(0,2)+'</b><span>'+g0.y+'.'+g0.m+'.'+g0.d+' – '+g1.m+'.'+g1.d+'</span></div>';
+  h += '<div class="fmt-gz" style="color:'+WX_COLOR[tgWx(m.mf.t)]+'">'+m.mf.gz+'<small>'+shiShenName(m.mf.ss)+'</small></div>';
+  h += '<div class="fmt-f '+tone.k+'"><span class="fmt-fv">'+(m.F>=0?'+':'')+m.F.toFixed(2)+'</span><span class="fmt-ft">'+tone.t+'</span></div>';
+  h += '<div class="fmt-ctx">大运 <b>'+(m.dy?m.dy.name:'—')+'</b> · 流年 <b>'+m.flowGZ+'</b>'+(m.mf.clashNote?' · <em>'+m.mf.clashNote+'</em>':'')+(i===FMT.best?' · <em class="g">窗口内最佳</em>':'')+(i===FMT.worst?' · <em>窗口内最差</em>':'')+'</div>';
+  h += '</div><div class="fmt-wx">';
+  for(var w = 0; w < 5; w++){
+    var v = m.mf.delta[w];
+    h += '<div class="fmt-wxr'+(w===god?' god':'')+'"><span style="color:'+WX_COLOR[w]+'">'+WX[w]+'</span><i><b style="width:'+(Math.abs(v)/(dmax||1)*100).toFixed(1)+'%;background:'+WX_COLOR[w]+'"></b></i><em>'+v.toFixed(2)+'</em></div>';
+  }
+  h += '<div class="fmt-wxcap">本月五行增量（大运+流年+流月）'+(god>=0?' · 金框为用神 '+WX[god]:'')+'</div></div>';
+  el.innerHTML = h;
+}
+
+function renderMonthSummary(){
+  var M = FMT.months, el = document.getElementById('fmt-sum'); if(!el || !M.length) return;
+  var good = 0, bad = 0; M.forEach(function(m){ var t = fmtTone(m.F).k; if(t==='good') good++; else if(t==='bad') bad++; });
+  var b = M[FMT.best], w = M[FMT.worst];
+  // 连续三月及以上同向的区段
+  var runs = [], s = 0;
+  for(var i = 1; i <= M.length; i++){
+    if(i === M.length || fmtTone(M[i].F).k !== fmtTone(M[s].F).k){
+      var k = fmtTone(M[s].F).k; if(k !== 'mid' && i - s >= 3) runs.push({k:k, a:M[s], z:M[i-1], n:i-s});
+      s = i;
+    }
+  }
+  var lab = function(m){ var g = fmtBJDate(m.jd0); return g.y+'年'+g.m+'月('+m.mf.gz+')'; };
+  var h = '未来 <b>'+M.length+'</b> 个月：偏顺 <b class="g">'+good+'</b> 个月 · 平稳 <b>'+(M.length-good-bad)+'</b> · 偏阻 <b class="r">'+bad+'</b>';
+  h += '　最佳 <b class="g">'+lab(b)+'</b>，最差 <b class="r">'+lab(w)+'</b>';
+  runs.forEach(function(r){ h += '<br>'+(r.k==='good'?'▲ 连顺 ':'▼ 连阻 ')+lab(r.a)+' 起 '+r.n+' 个月'; });
+  el.innerHTML = h;
+}
+
+function playMonthTrend(fromStart){
+  var n = FMT.months.length; if(!n) return;
+  if(fromStart || FMT.p >= n - 1.01) setMonthTrendProgress(0);
+  else setMonthTrendDrawn(FMT.p);
+  FMT.playing = true; fmtBtn();
+  var perMonth = n > 24 ? 170 : 230, last = performance.now();
+  cancelAnimationFrame(FMT.raf);
+  (function tick(now){
+    if(!FMT.playing) return;
+    var p = FMT.p + (now - last)/perMonth; last = now;
+    setMonthTrendProgress(p);
+    if(p >= n - 1){ FMT.playing = false; fmtBtn(); return; }
+    FMT.raf = requestAnimationFrame(tick);
+  })(last);
+}
+function pauseMonthTrend(){ FMT.playing = false; cancelAnimationFrame(FMT.raf); fmtBtn(); }
+function fmtBtn(){
+  var b = document.getElementById('fmt-play'); if(!b) return;
+  var end = FMT.drawn >= FMT.months.length - 1.01 && FMT.p >= FMT.months.length - 1.01;
+  b.textContent = FMT.playing ? '❚❚ 暂停' : (end ? '↺ 重播' : '▶ 播放');
+  b.setAttribute('aria-label', FMT.playing ? '暂停' : '播放');
+}
+
+function initMonthTrend(){
+  var root = document.getElementById('fmt'); if(!root) return;
+  var reduce = false; try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){}
+  function load(n){
+    pauseMonthTrend();
+    FMT.n = n; FMT.months = buildFutureMonths(n); FMT.sel = -1;
+    drawMonthTrend();
+    if(!FMT.months.length) return;
+    if(reduce) setMonthTrendProgress(FMT.months.length - 1);
+    else if(FMT.started) playMonthTrend(true);
+    else { setMonthTrendCursor(0); setMonthTrendDrawn(0); FMT.clipRect.setAttribute('width', 0); }
+    fmtBtn();
+  }
+  load(24);
+  // 宽度变化（旋转屏幕、调整窗口）时按新宽度重画，保留当前进度
+  var rw = 0;
+  window.addEventListener('resize', function(){
+    clearTimeout(rw);
+    rw = setTimeout(function(){
+      var w = document.getElementById('fmt-svg').parentNode.clientWidth;
+      if(Math.abs(w - FMT_W) < 8 || !FMT.months.length) return;
+      var p = FMT.p, d = FMT.drawn, playing = FMT.playing;
+      pauseMonthTrend(); FMT.sel = -1; drawMonthTrend();
+      setMonthTrendDrawn(d); setMonthTrendCursor(p);
+      if(playing) playMonthTrend(false); else fmtBtn();
+    }, 150);
+  });
+
+  document.getElementById('fmt-play').onclick = function(){ FMT.started = true; FMT.playing ? pauseMonthTrend() : playMonthTrend(false); };
+  root.querySelectorAll('.fmt-seg button').forEach(function(b){
+    b.onclick = function(){
+      root.querySelectorAll('.fmt-seg button').forEach(function(x){ x.classList.toggle('on', x === b); });
+      FMT.started = true; load(+b.dataset.n);
+    };
+  });
+
+  var svg = document.getElementById('fmt-svg');
+  // 用户一旦介入：停止播放、整条曲线画完，游标跟随指针
+  function pickIndex(i){
+    pauseMonthTrend(); FMT.started = true;
+    setMonthTrendDrawn(FMT.months.length - 1);
+    setMonthTrendCursor(i);
+    fmtBtn();
+  }
+  function pick(e){
+    var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * FMT_W / r.width;
+    var n = FMT.months.length, cw = (FMT_W - FMT_M.l - FMT_M.r)/n;
+    if(n) pickIndex(Math.max(0, Math.min(n - 1, Math.floor((x - FMT_M.l)/cw))));
+  }
+  svg.addEventListener('pointermove', function(e){ if(e.pointerType === 'mouse' || e.buttons) pick(e); });
+  svg.addEventListener('pointerdown', pick);
+  svg.addEventListener('keydown', function(e){
+    if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    var i = Math.max(0, Math.min(FMT.months.length - 1, FMT.sel + (e.key === 'ArrowRight' ? 1 : -1)));
+    pickIndex(i);
+  });
+
+  // 滚动到此处时自动播放一次
+  if(!reduce && 'IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(es){
+      if(es[0].isIntersecting && !FMT.started){ FMT.started = true; io.disconnect(); setTimeout(function(){ playMonthTrend(true); }, 350); }
+    }, { threshold: 0.45 });
+    io.observe(svg);
+  } else { FMT.started = true; setMonthTrendProgress(FMT.months.length - 1); }
+
+  window.addEventListener('beforeprint', function(){ pauseMonthTrend(); setMonthTrendProgress(FMT.months.length - 1); });
 }
 
 // ══════════════════════════════════════
