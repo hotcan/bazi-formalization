@@ -625,3 +625,4 @@ html.mo-boot body>*:not(#mo-ritual){visibility:hidden}
   .sv-sec{break-inside:avoid}
 }
 @media print{.sv-rh-scroll{overflow:visible}.sv-rh{min-width:0;grid-template-columns:56px repeat(var(--n),1fr)}.sv-rh-c small,.sv-rh-yr small{display:none}}
+#syn-results{scroll-margin-top:64px}   /* 跳到结果时不被吸顶导航遮住 */
