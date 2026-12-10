@@ -89,7 +89,7 @@ tr:hover{background:#eef2ff}
   h1{font-size:18pt}
 }
 </style>
-<link rel="stylesheet" href="theme.css?v=20261207">
+<link rel="stylesheet" href="theme.css?v=20261210b">
 </head>
 <body>
   <!-- ═══ STEP 1: INPUT ═══ -->
@@ -463,7 +463,24 @@ function runCalculation(){
     if(cityEl && cityEl.selectedIndex > 0) params.set('city', cityEl.options[cityEl.selectedIndex].text);
   }
 
-  window.location.href = 'destiny.html?' + params.toString();
+  goWithInk('destiny.html?' + params.toString());
+}
+
+// 墨晕自「开始排盘」按钮铺满屏幕后再跳转，与结果页的起盘仪式衔接
+function goWithInk(url){
+  var btn = document.getElementById('btn-calc');
+  var reduce = false; try { reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){}
+  if (reduce || !btn) { window.location.href = url; return; }
+  var r = btn.getBoundingClientRect(), x = r.left + r.width/2, y = r.top + r.height/2;
+  var d = 2.2 * Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  var ink = document.createElement('div');
+  ink.className = 'mo-ink';
+  ink.style.cssText = 'left:'+x+'px;top:'+y+'px;width:'+d+'px;height:'+d+'px';
+  document.body.appendChild(ink);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ ink.classList.add('go'); }); });
+  setTimeout(function(){ window.location.href = url; }, 520);
+  // 浏览器后退回到本页（bfcache）时移除墨晕
+  window.addEventListener('pageshow', function(){ if (ink.parentNode) ink.parentNode.removeChild(ink); }, { once: true });
 }
 
 // ── 初始化 ──
@@ -486,7 +503,7 @@ window.addEventListener('DOMContentLoaded', function(){
 
 </script>
 <footer class="lp-foot">
-  <div>八字命理计算系统 v2.3.4 · 更新于 2026-12-07</div>
+  <div>八字命理计算系统 v2.4.0 · 更新于 2026-12-10</div>
   <div>基于《子平真诠》《滴天髓》《穷通宝鉴》《三命通会》等经典 · 现代量化建模 · <a href="中华命理学的形式化分析.html">中华命理学的形式化分析</a></div>
   <div class="disc">命理推演属传统文化研究与娱乐参考，不构成投资、就业、医疗或任何重大决策建议。</div>
 </footer>
